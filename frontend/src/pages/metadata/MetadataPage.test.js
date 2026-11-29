@@ -330,9 +330,7 @@ describe('MetadataPage fill down feedback', () => {
 
     await user.click(screen.getByRole('button', { name: 'Fill down' }));
 
-    await screen.findByText(
-      'The focused cell is empty. Enter a value first, then fill it down.',
-    );
+    await screen.findByText('The focused cell is empty. Enter a value first, then fill it down.');
   });
 });
 

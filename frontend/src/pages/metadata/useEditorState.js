@@ -196,9 +196,7 @@ export function selectedIds(state) {
 // The rows a fill down would write to: every selected row except the
 // focused one. Empty when there is nothing to fill down to.
 export function fillDownTargets(state, focusTrackId) {
-  return state.tracks
-    .filter((t) => state.selected[t.id] && t.id !== focusTrackId)
-    .map((t) => t.id);
+  return state.tracks.filter((t) => state.selected[t.id] && t.id !== focusTrackId).map((t) => t.id);
 }
 
 // Fill down: copy the value at (trackId, field) to every selected row.
