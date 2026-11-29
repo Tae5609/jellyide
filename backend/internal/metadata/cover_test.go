@@ -383,7 +383,7 @@ func (w failingExtractWriter) EmbedCover(path, coverPath string) error {
 	return w.inner.EmbedCover(path, coverPath)
 }
 
-func (w failingExtractWriter) ExtractCover(path, outPath string) (bool, error) {
+func (w failingExtractWriter) ExtractCover(_, _ string) (bool, error) {
 	return false, w.err
 }
 
