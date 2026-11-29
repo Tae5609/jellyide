@@ -59,9 +59,12 @@ export default function LookupDialog({ albumId, album, onClose, onApply, onError
       setRelease(data);
       const inc = {};
       (data.mapping || []).forEach((m) => {
+        // Rows below the low-confidence line (0.5-confidence positional
+        // fallback guesses) stay unchecked by default; the user opts in.
+        const on = m.confidence >= LOW_CONFIDENCE;
         const row = {};
         Object.keys(m.proposed || {}).forEach((f) => {
-          row[f] = true;
+          row[f] = on;
         });
         inc[m.track_id] = row;
       });
