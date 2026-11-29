@@ -222,6 +222,9 @@ server {
    - dev: `git pull`, then `docker compose build` (or just `up --build`);
    - prod: `docker pull` the new image (or `docker build . -t <image>` from
      the checkout) and point `IMAGE=` at it.
+   Versioned images (`ghcr.io/tae5609/jellyide:vX.Y.Z`, amd64 and arm64) are
+   built and pushed by CI when a `vX.Y.Z` tag is pushed to the repository;
+   `:latest` tracks the newest release.
 2. Stop and recreate: `docker compose -f docker-compose.prod.yml up -d`
    (or `docker compose up -d` for the dev file). Compose only recreates the
    container when the image or configuration changed.
