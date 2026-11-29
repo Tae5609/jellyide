@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  # Pushing a version tag builds and publishes the Docker image. The tag
+  # must point at main (tags are cut from main after a green CI run).
+  push:
+    tags: ["v*"]
+
+# The token pushes to the GHCR package that shares this repository's name;
+# contents:read is for checkout.
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Both common architectures: amd64 servers and arm64 boxes (Raspberry
+      # Pi, ARM NAS). TARGETARCH in the Dockerfile keeps the Go binary
+      # platform-correct.
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/tae5609/jellyide:${{ github.ref_name }}
+            ghcr.io/tae5609/jellyide:latest

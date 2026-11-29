@@ -1,4 +1,8 @@
 FROM golang:alpine AS backend
+# buildx sets TARGETARCH per platform for multi-arch builds; without
+# buildx it is empty and go falls back to the host architecture.
+ARG TARGETARCH
+ENV GOARCH=${TARGETARCH}
 WORKDIR /app
 COPY backend/go.mod .
 RUN go mod download
