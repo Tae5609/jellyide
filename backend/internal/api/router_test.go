@@ -11,7 +11,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -143,6 +145,20 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
+// writeFakeYtDlp writes a shell script named yt-dlp into a temp dir, marks
+// it executable and prepends that dir to PATH, so the /info handler's
+// exec.Command("yt-dlp", ...) resolves to the fake. Same PATH-fake pattern
+// as scanner_test.go.
+func writeFakeYtDlp(t *testing.T, script string) string {
+	t.Helper()
+	fakeDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(fakeDir, "yt-dlp"), []byte(script), 0o700); err != nil { //nolint:gosec // G306 - the fake yt-dlp must be executable
+		t.Fatalf("write fake yt-dlp: %v", err)
+	}
+	t.Setenv("PATH", fakeDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return fakeDir
+}
+
 func TestGetInfoMissingURL(t *testing.T) {
 	h, _, _, _, _ := newTestRouter(t)
 
@@ -156,6 +172,133 @@ func TestGetInfoMissingURL(t *testing.T) {
 	}
 	if body["error"] != "missing url or id" {
 		t.Fatalf("error = %q, want %q", body["error"], "missing url or id")
+	}
+}
+
+// TestGetInfoSuccess is the happy path: the fast fake yt-dlp answers and
+// its JSON comes back re-encoded (the G705 path).
+func TestGetInfoSuccess(t *testing.T) {
+	writeFakeYtDlp(t, "#!/bin/sh\necho '{\"id\":\"x\",\"title\":\"t\"}'\n")
+
+	h, _, _, _, _ := newTestRouter(t)
+
+	rec := get(t, h, "/api/info?url=dQw4w9WgXcQ")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("success: got %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body["id"] != "x" || body["title"] != "t" {
+		t.Fatalf("body = %v, want the parsed fake yt-dlp json", body)
+	}
+}
+
+// TestGetInfoTimeout covers the deadline: a yt-dlp that sleeps past
+// YTDLP_INFO_TIMEOUT is killed and the request gets a 504 instead of the
+// handler running the process to completion (the orphan-process regression
+// from page refreshes).
+func TestGetInfoTimeout(t *testing.T) {
+	t.Setenv("YTDLP_INFO_TIMEOUT", "1")
+	// exec so the fake process itself is the sleeper: the deadline kill
+	// reaches it directly, like it reaches the real yt-dlp binary.
+	writeFakeYtDlp(t, "#!/bin/sh\nexec sleep 5\n")
+
+	h, _, _, _, _ := newTestRouter(t)
+
+	start := time.Now()
+	rec := get(t, h, "/api/info?url=dQw4w9WgXcQ")
+	elapsed := time.Since(start)
+
+	if rec.Code != http.StatusGatewayTimeout {
+		t.Fatalf("timeout: got %d, want 504: %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if !strings.Contains(body["error"], "timed out") {
+		t.Fatalf("error = %q, want it to contain %q", body["error"], "timed out")
+	}
+	// The 1s deadline must have cut the 5s sleep short; without the
+	// timeout the handler would have waited at least 5s.
+	if elapsed < 900*time.Millisecond || elapsed > 4*time.Second {
+		t.Fatalf("elapsed = %v, want the 1s deadline between 0.9s and 4s", elapsed)
+	}
+}
+
+// TestGetInfoConcurrencyLimited covers the semaphore: of five concurrent
+// fetches, at most three yt-dlp processes run at the same time. The fake
+// yt-dlp appends start/end markers (per process) to a shared file. Every
+// request is joined before the test returns, so the package-level
+// infoFetches semaphore is fully drained for the next test.
+func TestGetInfoConcurrencyLimited(t *testing.T) {
+	markers := filepath.Join(t.TempDir(), "markers.log")
+	script := fmt.Sprintf("#!/bin/sh\n"+
+		"echo \"start $$\" >> %q\n"+
+		"sleep 0.5\n"+
+		"echo \"end $$\" >> %q\n"+
+		"echo '{\"id\":\"x\",\"title\":\"t\"}'\n", markers, markers)
+	writeFakeYtDlp(t, script)
+
+	h, _, _, _, _ := newTestRouter(t)
+
+	const n = 5
+	codes := make([]int, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			req := httptest.NewRequest(http.MethodGet, "/api/info?url=dQw4w9WgXcQ", nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			codes[i] = rec.Code
+		}(i)
+	}
+	wg.Wait()
+	for i, code := range codes {
+		if code != http.StatusOK {
+			t.Fatalf("request %d: got %d, want 200", i, code)
+		}
+	}
+
+	data, err := os.ReadFile(markers)
+	if err != nil {
+		t.Fatalf("read markers: %v", err)
+	}
+	var starts int
+	active, maxOverlap := 0, 0
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			t.Fatalf("marker %q: want two fields", line)
+		}
+		if _, err := strconv.Atoi(fields[1]); err != nil {
+			t.Fatalf("marker %q: bad pid: %v", line, err)
+		}
+		switch fields[0] {
+		case "start":
+			starts++
+			active++
+			if active > maxOverlap {
+				maxOverlap = active
+			}
+		case "end":
+			active--
+		default:
+			t.Fatalf("marker %q: unknown kind", line)
+		}
+	}
+	if active != 0 {
+		t.Fatalf("unbalanced markers: %d more starts than ends", active)
+	}
+	if starts != n {
+		t.Fatalf("starts = %d, want %d (fake yt-dlp did not run)", starts, n)
+	}
+	if maxOverlap > 3 {
+		t.Fatalf("max overlap = %d, want at most 3", maxOverlap)
 	}
 }
 
