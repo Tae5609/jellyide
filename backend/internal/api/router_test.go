@@ -264,7 +264,7 @@ func TestGetInfoConcurrencyLimited(t *testing.T) {
 		}
 	}
 
-	data, err := os.ReadFile(markers)
+	data, err := os.ReadFile(markers) //nolint:gosec // G304 - markers is a test artifact path under t.TempDir()
 	if err != nil {
 		t.Fatalf("read markers: %v", err)
 	}

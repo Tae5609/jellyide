@@ -160,11 +160,10 @@ func infoTimeout() time.Duration {
 	case raw == "":
 		log.Printf("api: YTDLP_INFO_TIMEOUT is not set, using default %v", defaultInfoTimeout)
 	case err != nil:
-		// No raw value in this warning (gosec G706); the below-1 warning
-		// carries it.
+		// The raw value is never logged (gosec G706).
 		log.Printf("api: YTDLP_INFO_TIMEOUT is not a valid integer, using default %v", defaultInfoTimeout)
 	case n < 1:
-		log.Printf("api: YTDLP_INFO_TIMEOUT=%q is below 1, using default %v", raw, defaultInfoTimeout)
+		log.Printf("api: YTDLP_INFO_TIMEOUT=%d is below 1, using default %v", n, defaultInfoTimeout)
 	default:
 		return time.Duration(n) * time.Second
 	}
@@ -208,7 +207,7 @@ func getInfo(_ *download.Downloader) http.HandlerFunc {
 			case ctx.Err() == context.Canceled:
 				// The client went away (e.g. a page refresh); there is no
 				// one left to read a response.
-				log.Printf("api: info fetch for %s canceled: %v", url, err)
+				log.Printf("api: info fetch canceled: %v", err)
 			default:
 				sendJSONError(w, "failed to fetch info", http.StatusInternalServerError)
 			}
