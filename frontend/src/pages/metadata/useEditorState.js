@@ -193,6 +193,12 @@ export function selectedIds(state) {
   return state.tracks.filter((t) => state.selected[t.id]).map((t) => t.id);
 }
 
+// The rows a fill down would write to: every selected row except the
+// focused one. Empty when there is nothing to fill down to.
+export function fillDownTargets(state, focusTrackId) {
+  return state.tracks.filter((t) => state.selected[t.id] && t.id !== focusTrackId).map((t) => t.id);
+}
+
 // Fill down: copy the value at (trackId, field) to every selected row.
 export function fillDownEntries(state, trackId, field) {
   const track = state.tracks.find((t) => t.id === trackId);
@@ -202,9 +208,7 @@ export function fillDownEntries(state, trackId, field) {
   // real value: fill it down so the selection is cleared too.
   const hasEdit = editKey(trackId, field) in state.edits;
   if (!hasEdit && (value === null || value === undefined)) return [];
-  return state.tracks
-    .filter((t) => state.selected[t.id] && t.id !== trackId)
-    .map((t) => ({ trackId: t.id, field, value }));
+  return fillDownTargets(state, trackId).map((t) => ({ trackId: t, field, value }));
 }
 
 // Auto-number: set track numbers 1..n in the current (display) order.

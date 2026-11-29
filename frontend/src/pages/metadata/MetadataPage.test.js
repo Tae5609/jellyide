@@ -272,6 +272,69 @@ describe('MetadataPage shortcuts', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Fill down: no-op cases surface an alert instead of failing silently
+// ---------------------------------------------------------------------------
+
+describe('MetadataPage fill down feedback', () => {
+  beforeEach(() => {
+    mockApi();
+    // Column visibility persists in localStorage between tests.
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('Fill down with no cell focus explains what to do first', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId('cell-t1-title');
+
+    await user.click(screen.getByRole('button', { name: 'Fill down' }));
+
+    await screen.findByText(
+      'Click a cell in the grid first, then select the target rows with the checkboxes (or Shift+click).',
+    );
+  });
+
+  test('Fill down with a focused cell but no selected rows explains the selection', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId('cell-t1-title');
+
+    // Focus the title cell and exit edit mode, keeping the cell focus.
+    await user.click(screen.getByTestId('cell-t1-title'));
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Fill down' }));
+
+    await screen.findByText(
+      'Select at least one other row to fill the value down to (checkboxes or Shift+click).',
+    );
+  });
+
+  test('Fill down on an empty focused cell asks to enter a value first', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId('cell-t1-artist');
+
+    // Focus the empty artist cell and exit edit mode, keeping the cell focus.
+    await user.click(screen.getByTestId('cell-t1-artist'));
+    await user.keyboard('{Escape}');
+
+    // Select the other row as the fill target (the header checkbox comes
+    // first in tab order).
+    const [, , box2] = screen.getAllByRole('checkbox');
+    await user.click(box2);
+
+    await user.click(screen.getByRole('button', { name: 'Fill down' }));
+
+    await screen.findByText('The focused cell is empty. Enter a value first, then fill it down.');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // T16: optimistic locking, conflict dialog and rename collisions
 // ---------------------------------------------------------------------------
 

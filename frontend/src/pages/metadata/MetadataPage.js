@@ -11,6 +11,7 @@ import {
   pendingCount,
   buildPatchEdits,
   fillDownEntries,
+  fillDownTargets,
   autoNumberEntries,
   selectedIds,
   waitForJob,
@@ -330,9 +331,29 @@ export default function MetadataPage() {
   };
 
   const doFillDown = () => {
-    if (!focus || !state.tracks[focus.row]) return;
-    const entries = fillDownEntries(state, state.tracks[focus.row].id, focus.col);
-    if (entries.length > 0) dispatch({ type: 'SET_EDITS', entries });
+    if (!focus || !state.tracks[focus.row]) {
+      showAlert(
+        'Fill down',
+        'Click a cell in the grid first, then select the target rows with the checkboxes (or Shift+click).',
+      );
+      return;
+    }
+    const focusId = state.tracks[focus.row].id;
+    if (fillDownTargets(state, focusId).length === 0) {
+      showAlert(
+        'Fill down',
+        'Select at least one other row to fill the value down to (checkboxes or Shift+click).',
+      );
+      return;
+    }
+    const entries = fillDownEntries(state, focusId, focus.col);
+    if (entries.length === 0) {
+      // The focus exists and there are targets, so an empty result means the
+      // focused cell holds no value to copy (empty and not explicitly cleared).
+      showAlert('Fill down', 'The focused cell is empty. Enter a value first, then fill it down.');
+      return;
+    }
+    dispatch({ type: 'SET_EDITS', entries });
   };
 
   const doAutoNumber = () => {

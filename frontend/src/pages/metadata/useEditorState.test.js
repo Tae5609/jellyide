@@ -2,6 +2,7 @@ import {
   editorReducer,
   initialEditorState,
   fillDownEntries,
+  fillDownTargets,
   autoNumberEntries,
   getDiff,
   pendingCount,
@@ -161,6 +162,22 @@ describe('editorReducer', () => {
   test('FILL DOWN with an empty focused cell stages nothing', () => {
     const s = editorReducer(base(), { type: 'SELECT', trackId: 't2' });
     expect(fillDownEntries(s, 't1', 'artist')).toEqual([]);
+  });
+
+  test('FILL DOWN targets are the selected rows excluding the focused row', () => {
+    let s = base();
+    s = editorReducer(s, { type: 'SELECT', trackId: 't1' });
+    s = editorReducer(s, { type: 'SELECT', trackId: 't2' });
+    s = editorReducer(s, { type: 'SELECT', trackId: 't3' });
+    expect(fillDownTargets(s, 't1')).toEqual(['t2', 't3']);
+  });
+
+  test('FILL DOWN has no targets without a selected row other than the focused one', () => {
+    let s = base();
+    s = editorReducer(s, { type: 'SELECT', trackId: 't1' });
+    expect(fillDownTargets(s, 't1')).toEqual([]);
+    // Nothing selected at all: no targets for any focused row.
+    expect(fillDownTargets(base(), 't2')).toEqual([]);
   });
 
   test('FILL DOWN copies an explicit clear (null) to the selected rows', () => {
