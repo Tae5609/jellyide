@@ -73,7 +73,7 @@ func validateCoverData(data []byte) (string, error) {
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return "", fmt.Errorf("invalid image: %w", err)
+		return "", fmt.Errorf("not a readable JPEG or PNG (detected %s, %d bytes); the file may be corrupted or truncated", mime, len(data))
 	}
 	if cfg.Width > MaxCoverDim || cfg.Height > MaxCoverDim {
 		return "", fmt.Errorf("image is %dx%d, maximum is %dx%d", cfg.Width, cfg.Height, MaxCoverDim, MaxCoverDim)

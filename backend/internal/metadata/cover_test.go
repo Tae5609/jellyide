@@ -89,7 +89,7 @@ func TestValidateCoverData(t *testing.T) {
 		{"oversized dimensions", oversizedPNGHeader(t, 5000, 5000), "maximum is"},
 		{"tall oversized dimensions", oversizedPNGHeader(t, 10, 4001), "maximum is"},
 		// Signature plus a truncated IHDR: sniffs as PNG but does not decode.
-		{"broken png", append([]byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, []byte("junk")...), "invalid image"},
+		{"broken png", append([]byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, []byte("junk")...), "not a readable JPEG or PNG"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -226,6 +226,25 @@ func TestUploadCoverUnknownAlbum(t *testing.T) {
 	_, _, err := svc.UploadCover("no-album", bytes.NewReader(makePNG(t, 4, 4)))
 	if !asNotFoundError(err) {
 		t.Fatalf("error = %v, want *NotFoundError", err)
+	}
+}
+
+func TestUploadCoverUnreadableImageMessage(t *testing.T) {
+	svc, lib, _, _, dir := newJobService(t)
+	albumID, _, _ := seedAlbumWithTracks(t, lib, dir, 1)
+
+	// JPEG magic bytes followed by garbage: the sniff passes as image/jpeg
+	// but the decoder cannot read the body.
+	body := append(append([]byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00},
+		'x'), bytes.Repeat([]byte{'x'}, 32)...)
+
+	_, _, err := svc.UploadCover(albumID, bytes.NewReader(body))
+	var ve *ValidationError
+	if !asValidationError(err, &ve) {
+		t.Fatalf("error = %v, want *ValidationError", err)
+	}
+	if !strings.Contains(err.Error(), "not a readable JPEG or PNG") {
+		t.Fatalf("error = %q, want the unreadable-image message", err.Error())
 	}
 }
 
