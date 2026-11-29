@@ -165,6 +165,18 @@ textarea:focus {
   letter-spacing: -0.03em;
 }
 
+/* App icon (PNG in public/, served at /logo.png); each context sizes it. */
+.app-logo {
+  display: block;
+  border-radius: 6px;
+}
+
+.topbar-logo .app-logo,
+.sidebar-logo .app-logo {
+  width: 24px;
+  height: 24px;
+}
+
 .sidebar-nav {
   flex: 1;
   display: flex;
@@ -940,6 +952,13 @@ textarea:focus {
   letter-spacing: -0.03em;
   color: #fff;
   margin-bottom: 24px;
+}
+
+/* Same 28px size the placeholder SVG used on the auth pages; the
+   "JellyIDE" wordmark sits next to the icon. */
+.login-logo .app-logo {
+  width: 28px;
+  height: 28px;
 }
 
 .login-form {
