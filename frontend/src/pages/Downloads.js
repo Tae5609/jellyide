@@ -126,6 +126,7 @@ export default function Downloads() {
           {loading ? 'Analyzing...' : 'Fetch Metadata'}
         </button>
       </div>
+      <p className="page-subtitle">Large playlists can take a few minutes to analyze.</p>
 
       {playlist && (
         <div className="card fade-in-up bulk-bar">
