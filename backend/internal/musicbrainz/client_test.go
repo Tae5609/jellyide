@@ -237,20 +237,27 @@ func TestMapTracks(t *testing.T) {
 		}
 	}
 
-	// Number matches: confidence 1, proposed title from the release.
-	if entries[0].Confidence != 1 {
-		t.Fatalf("t1 confidence = %v, want 1", entries[0].Confidence)
+	// t1's title "Whatever" matches no release track (similarity is below
+	// the 0.6 threshold), so it falls back to its number: confidence 0.5
+	// instead of the old number-first confidence 1. Same proposed track as
+	// before ("Breathe" is number 2 on disc 1).
+	if entries[0].Confidence != 0.5 {
+		t.Fatalf("t1 confidence = %v, want 0.5 (positional fallback)", entries[0].Confidence)
 	}
 	if entries[0].Proposed["title"] != "Breathe" {
 		t.Fatalf("t1 proposed title = %v", entries[0].Proposed["title"])
 	}
+	// t2 is an exact title match now (pass 1) instead of a number match;
+	// the paired track and confidence are the same as before.
 	if entries[1].Confidence != 1 || entries[1].Proposed["title"] != "Time" {
 		t.Fatalf("t2 = %+v", entries[1])
 	}
 
-	// t3 has no number: best remaining title match is "Speak to Me".
-	if entries[2].Confidence <= 0 || entries[2].Confidence >= 1 {
-		t.Fatalf("t3 confidence = %v, want a ratio between 0 and 1", entries[2].Confidence)
+	// t3's "(Live)" bracket is stripped, so "Speak to Me (Live)" is an exact
+	// title match (confidence 1) instead of a Levenshtein ratio between 0
+	// and 1.
+	if entries[2].Confidence != 1 {
+		t.Fatalf("t3 confidence = %v, want 1 (exact title after bracket strip)", entries[2].Confidence)
 	}
 	if entries[2].Proposed["title"] != "Speak to Me" {
 		t.Fatalf("t3 proposed = %v", entries[2].Proposed)
@@ -297,6 +304,95 @@ func TestMapTracksProposedFields(t *testing.T) {
 	}
 	if p["genre"] != "pop" {
 		t.Fatalf("proposed genre = %v, want pop", p["genre"])
+	}
+}
+
+func TestMapTracksThai(t *testing.T) {
+	// The local numbering is playlist order, the release numbering is the
+	// official order; the Thai titles are identical, so exact titles must
+	// win over the numbers (the old number-first pass paired the wrong
+	// songs at confidence 1).
+	release := &Release{
+		Artist: "ศิลปิน",
+		Tracks: []ReleaseTrack{
+			{Disc: 1, Number: 1, Title: "เพลงแรก"},
+			{Disc: 1, Number: 2, Title: "เพลงสอง"},
+		},
+	}
+	local := []LocalTrack{
+		{TrackID: "t1", Title: "เพลงสอง", Number: 1, Disc: 1, HasNumber: true},
+		{TrackID: "t2", Title: "เพลงแรก", Number: 2, Disc: 1, HasNumber: true},
+	}
+	entries := MapTracks(release, local)
+	if len(entries) != 2 {
+		t.Fatalf("entries = %d, want 2: %+v", len(entries), entries)
+	}
+	if entries[0].TrackID != "t1" || entries[0].Proposed["title"] != "เพลงสอง" || entries[0].Confidence != 1 {
+		t.Fatalf("t1 = %+v, want the exact title match at confidence 1", entries[0])
+	}
+	if entries[1].TrackID != "t2" || entries[1].Proposed["title"] != "เพลงแรก" || entries[1].Confidence != 1 {
+		t.Fatalf("t2 = %+v, want the exact title match at confidence 1", entries[1])
+	}
+}
+
+func TestMapTracksPositionalFallback(t *testing.T) {
+	release := &Release{
+		Artist: "A",
+		Tracks: []ReleaseTrack{
+			{Disc: 1, Number: 1, Title: "Alpha"},
+			{Disc: 1, Number: 2, Title: "Beta"},
+		},
+	}
+	// The title matches neither release track at or above the 0.6
+	// threshold, so the number is the only signal left: a 0.5-confidence
+	// guess, not a confident match.
+	local := []LocalTrack{{TrackID: "t1", Title: "Totally Different Song", Number: 2, Disc: 1, HasNumber: true}}
+	entries := MapTracks(release, local)
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want 1: %+v", len(entries), entries)
+	}
+	if entries[0].Confidence != 0.5 {
+		t.Fatalf("t1 confidence = %v, want 0.5 (positional fallback)", entries[0].Confidence)
+	}
+	if entries[0].Proposed["title"] != "Beta" {
+		t.Fatalf("t1 proposed = %v", entries[0].Proposed)
+	}
+}
+
+func TestMapTracksThreshold(t *testing.T) {
+	release := &Release{
+		Artist: "A",
+		Tracks: []ReleaseTrack{{Disc: 1, Number: 1, Title: "Alpha"}},
+	}
+	// No number and a best similarity below 0.6: no entry (the old code
+	// paired it anyway, at any score).
+	local := []LocalTrack{{TrackID: "t1", Title: "Completely Different"}}
+	if entries := MapTracks(release, local); len(entries) != 0 {
+		t.Fatalf("entries = %d, want 0: %+v", len(entries), entries)
+	}
+}
+
+func TestMapTracksSimilarityPass(t *testing.T) {
+	release := &Release{
+		Artist: "A",
+		Tracks: []ReleaseTrack{
+			{Disc: 1, Number: 1, Title: "Breathe In The Wind"},
+			{Disc: 1, Number: 2, Title: "Unrelated Track"},
+		},
+	}
+	// Not an exact match: pass 2 pairs it at its Levenshtein ratio. The
+	// cleaned, normalized keys (letters only) have 16 and 13 runes,
+	// distance 3, ratio 1 - 3/16 = 0.8125.
+	local := []LocalTrack{{TrackID: "t1", Title: "Breathe In Wind"}}
+	entries := MapTracks(release, local)
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want 1: %+v", len(entries), entries)
+	}
+	if entries[0].Proposed["title"] != "Breathe In The Wind" {
+		t.Fatalf("t1 proposed = %v", entries[0].Proposed)
+	}
+	if entries[0].Confidence != 0.8125 {
+		t.Fatalf("t1 confidence = %v, want 0.8125", entries[0].Confidence)
 	}
 }
 
@@ -350,6 +446,46 @@ func TestParseNumberAndYear(t *testing.T) {
 func TestNormalizeTitle(t *testing.T) {
 	if got := NormalizeTitle("  The  GREAT song! "); got != "thegreatsong" {
 		t.Fatalf("NormalizeTitle = %q", got)
+	}
+	// Non-Latin scripts survive (previously they normalized to "").
+	if got := NormalizeTitle("hello โลก"); got != "helloโลก" {
+		t.Fatalf("NormalizeTitle(thai) = %q", got)
+	}
+	if got := NormalizeTitle("Привет, мир"); got != "приветмир" {
+		t.Fatalf("NormalizeTitle(cyrillic) = %q", got)
+	}
+}
+
+func TestCleanTitleForMatch(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"01 - Title (Official MV)", "Title"},
+		{"1. Title", "Title"},
+		{"2 - Title", "Title"},
+		{"Song [Lyric Video]", "Song"},
+		{"Song audio", "Song"},
+		{"The Video Game", "The Game"},
+		{"Title", "Title"},
+		{"01", "01"}, // a bare number is not a prefix followed by a title
+		{"", ""},
+	}
+	for _, tt := range cases {
+		if got := cleanTitleForMatch(tt.in); got != tt.want {
+			t.Fatalf("cleanTitleForMatch(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+	// Symmetric stripping: a junk-laden title matches its clean twin.
+	if got := TitleSimilarity("01 - Title (Official MV)", "Title"); got != 1 {
+		t.Fatalf("TitleSimilarity = %v, want 1", got)
+	}
+	if got := TitleSimilarity("Song (Official Audio)", "Song"); got != 1 {
+		t.Fatalf("TitleSimilarity = %v, want 1", got)
+	}
+	// A title that legitimately contains a junk word still matches its
+	// clean twin, because the stripping is applied to both sides.
+	if got := TitleSimilarity("Video Games", "Video Games"); got != 1 {
+		t.Fatalf("TitleSimilarity = %v, want 1", got)
 	}
 }
 
