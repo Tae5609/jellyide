@@ -3,7 +3,6 @@ import { apiFetch } from '../../api';
 import { errorFromResponse, waitForJob } from './useEditorState';
 
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
-const COVER_TYPES = ['image/jpeg', 'image/png'];
 
 // CoverArtPanel shows the album cover (GET /library/albums/{id}/cover) with
 // a fallback placeholder and offers upload (file picker + drag-and-drop),
@@ -21,9 +20,6 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
   }, [coverKey]);
 
   const validate = (file) => {
-    if (!COVER_TYPES.includes(file.type)) {
-      return 'Only JPEG or PNG images are allowed';
-    }
     if (file.size > MAX_COVER_BYTES) {
       return 'Image must be 10 MB or smaller';
     }
