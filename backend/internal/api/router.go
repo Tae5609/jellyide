@@ -3,14 +3,17 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 
@@ -139,6 +142,34 @@ func infoArgs(url string) []string {
 	return []string{"--dump-single-json", "--flat-playlist", "--playlist-end", "200", "--", url}
 }
 
+// infoFetches bounds how many yt-dlp info fetches run at once. Each fetch
+// is a network-bound process; unbounded pile-up (e.g. page refreshes)
+// saturates the machine, especially alongside active downloads.
+var infoFetches = make(chan struct{}, 3)
+
+// defaultInfoTimeout bounds a single yt-dlp info fetch when
+// YTDLP_INFO_TIMEOUT is missing or invalid.
+const defaultInfoTimeout = 120 * time.Second
+
+// infoTimeout reads YTDLP_INFO_TIMEOUT (seconds). Missing, unparseable or
+// below-1 values fall back to the default with a warning.
+func infoTimeout() time.Duration {
+	raw := os.Getenv("YTDLP_INFO_TIMEOUT")
+	n, err := strconv.Atoi(raw)
+	switch {
+	case raw == "":
+		log.Printf("api: YTDLP_INFO_TIMEOUT is not set, using default %v", defaultInfoTimeout)
+	case err != nil:
+		// The raw value is never logged (gosec G706).
+		log.Printf("api: YTDLP_INFO_TIMEOUT is not a valid integer, using default %v", defaultInfoTimeout)
+	case n < 1:
+		log.Printf("api: YTDLP_INFO_TIMEOUT=%d is below 1, using default %v", n, defaultInfoTimeout)
+	default:
+		return time.Duration(n) * time.Second
+	}
+	return defaultInfoTimeout
+}
+
 func getInfo(_ *download.Downloader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		url := r.URL.Query().Get("url")
@@ -158,10 +189,28 @@ func getInfo(_ *download.Downloader) http.HandlerFunc {
 			}
 		}
 
-		cmd := exec.Command("yt-dlp", infoArgs(url)...) //nolint:gosec // G204 - "yt-dlp" is a fixed binary and the URL is after the `--` separator (see infoArgs)
+		ctx, cancel := context.WithTimeout(r.Context(), infoTimeout())
+		defer cancel()
+
+		// Acquire a slot before starting yt-dlp. The send blocks, so a
+		// queued request waits for the deadline to count down instead of
+		// piling up another process.
+		infoFetches <- struct{}{}
+		defer func() { <-infoFetches }()
+
+		cmd := exec.CommandContext(ctx, "yt-dlp", infoArgs(url)...) //nolint:gosec // G204 - "yt-dlp" is a fixed binary and the URL is after the `--` separator (see infoArgs)
 		out, err := cmd.Output()
 		if err != nil {
-			sendJSONError(w, "failed to fetch info", http.StatusInternalServerError)
+			switch {
+			case errors.Is(ctx.Err(), context.DeadlineExceeded):
+				sendJSONError(w, "timed out fetching playlist info; large playlists can take several minutes", http.StatusGatewayTimeout)
+			case ctx.Err() == context.Canceled:
+				// The client went away (e.g. a page refresh); there is no
+				// one left to read a response.
+				log.Printf("api: info fetch canceled: %v", err)
+			default:
+				sendJSONError(w, "failed to fetch info", http.StatusInternalServerError)
+			}
 			return
 		}
 		// Re-encode the yt-dlp output instead of echoing it raw, so

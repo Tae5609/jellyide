@@ -14,6 +14,7 @@ services:
     environment:
       - DOWNLOAD_DIR=/mnt/media/music
       - CONCURRENT_DOWNLOAD=${CONCURRENT_DOWNLOAD:-2}
+      - YTDLP_INFO_TIMEOUT=${YTDLP_INFO_TIMEOUT:-120}
       - PORT=8080
       # --- auth (see docs/DEPLOYMENT.md for the full table) ---
       - AUTH_ENABLED=${AUTH_ENABLED:-true}
