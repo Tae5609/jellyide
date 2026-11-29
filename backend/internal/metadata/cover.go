@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -91,6 +92,22 @@ func readCoverBody(r io.Reader) ([]byte, error) {
 	return data, nil
 }
 
+// reencodeToJPEG re-encodes raw image bytes (typically WebP from embedded
+// thumbnails) to JPEG using ffmpeg, as the scanner's extractEmbeddedCover does.
+func reencodeToJPEG(data []byte) ([]byte, error) {
+	cmd := exec.Command("ffmpeg", "-v", "error", "-i", "pipe:0",
+		"-frames:v", "1", "-c:v", "mjpeg", "-q:v", "2", "-f", "image2pipe", "-")
+	cmd.Stdin = bytes.NewReader(data)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 || len(out) > MaxCoverBytes || http.DetectContentType(out) != "image/jpeg" {
+		return nil, fmt.Errorf("unexpected re-encode output (%d bytes)", len(out))
+	}
+	return out, nil
+}
+
 // UploadCover validates and stores an uploaded cover for the album, then
 // queues a job that embeds the image into every track of the album.
 func (s *Service) UploadCover(albumID string, body io.Reader) (string, string, error) {
@@ -135,6 +152,7 @@ func (s *Service) ExtractCoverArt(albumID string) (string, error) {
 		return "", err
 	}
 
+	var lastErr error
 	for _, track := range tracks {
 		tmp, err := os.CreateTemp("", "cover-extract-*")
 		if err != nil {
@@ -151,7 +169,15 @@ func (s *Service) ExtractCoverArt(albumID string) (string, error) {
 		}()
 
 		ok, err := s.tags.ExtractCover(track.Path, tmpName)
-		if err != nil || !ok {
+		if err != nil {
+			// The helper itself failed (missing python3, unsupported
+			// extension, ...): skip the track but remember the error so a
+			// failed run does not read as "nothing embedded".
+			log.Printf("metadata: extract cover of %s: %v", track.Path, err)
+			lastErr = err
+			continue
+		}
+		if !ok {
 			continue
 		}
 		//nolint:gosec // G304 - tmpName is a fresh os.CreateTemp path
@@ -162,14 +188,32 @@ func (s *Service) ExtractCoverArt(albumID string) (string, error) {
 		mime, err := validateCoverData(data)
 		if err != nil {
 			// Not a storable image type: try the next track.
-			log.Printf("metadata: embedded cover of %s is %s, skipping", track.Path, http.DetectContentType(data))
-			continue
+			//
+			// Embedded thumbnails (e.g. YouTube art from --embed-thumbnail)
+			// are often WebP, which the tag helper cannot store; re-encode
+			// it to JPEG before giving up on the track.
+			reencoded, rerr := reencodeToJPEG(data)
+			if rerr != nil {
+				log.Printf("metadata: embedded cover of %s is %s and re-encode failed: %v", track.Path, http.DetectContentType(data), rerr)
+				lastErr = rerr
+				continue
+			}
+			mime, err = validateCoverData(reencoded)
+			if err != nil {
+				log.Printf("metadata: re-encoded cover of %s still not storable: %v", track.Path, err)
+				lastErr = err
+				continue
+			}
+			data = reencoded
 		}
 		ext := "jpg"
 		if mime == "image/png" {
 			ext = "png"
 		}
 		return s.lib.SaveCoverArt(album, data, ext)
+	}
+	if lastErr != nil {
+		return "", &ValidationError{Message: fmt.Sprintf("no track yielded usable cover art (last extraction error: %v)", lastErr)}
 	}
 	return "", &NotFoundError{Message: "no track has embedded cover art"}
 }

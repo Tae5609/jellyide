@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -262,6 +263,126 @@ func TestExtractCoverArtNoneAvailable(t *testing.T) {
 	albumID, _, _ := seedAlbumWithTracks(t, lib, dir, 2)
 	if _, err := svc.ExtractCoverArt(albumID); !asNotFoundError(err) {
 		t.Fatalf("error = %v, want *NotFoundError", err)
+	}
+}
+
+// makeWebP generates a small 32x32 WebP at test time with ffmpeg (the same
+// shape an embedded YouTube thumbnail has).
+func makeWebP(t *testing.T) []byte {
+	t.Helper()
+	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi",
+		"-i", "color=red:s=32x32", "-frames:v", "1", "-f", "webp", "-").Output()
+	if err != nil {
+		t.Fatalf("generate webp fixture: %v", err)
+	}
+	if http.DetectContentType(out) != "image/webp" {
+		t.Fatalf("generated fixture sniffs as %s, want image/webp", http.DetectContentType(out))
+	}
+	return out
+}
+
+func skipWithoutFFmpeg(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+}
+
+func TestReencodeToJPEG(t *testing.T) {
+	skipWithoutFFmpeg(t)
+
+	t.Run("webp input becomes decodable jpeg", func(t *testing.T) {
+		out, err := reencodeToJPEG(makeWebP(t))
+		if err != nil {
+			t.Fatalf("reencodeToJPEG: %v", err)
+		}
+		if http.DetectContentType(out) != "image/jpeg" {
+			t.Fatalf("output sniffs as %s, want image/jpeg", http.DetectContentType(out))
+		}
+		if _, _, derr := image.DecodeConfig(bytes.NewReader(out)); derr != nil {
+			t.Fatalf("output does not decode: %v", derr)
+		}
+	})
+
+	t.Run("garbage input errors", func(t *testing.T) {
+		if _, err := reencodeToJPEG([]byte("definitely not an image")); err == nil {
+			t.Fatal("want an error for garbage input")
+		}
+	})
+}
+
+func TestExtractCoverArtWebPEmbedded(t *testing.T) {
+	skipWithoutFFmpeg(t)
+	svc, lib, _, stub, dir := newJobService(t)
+	albumID, trackPaths, albumDir := seedAlbumWithTracks(t, lib, dir, 2)
+
+	// The first track carries a WebP thumbnail (the common
+	// --embed-thumbnail case); it must be re-encoded to JPEG on the way to
+	// the album cover.
+	stub.extractByPath[trackPaths[0]] = makeWebP(t)
+
+	coverURL, err := svc.ExtractCoverArt(albumID)
+	if err != nil {
+		t.Fatalf("ExtractCoverArt: %v", err)
+	}
+	if coverURL != "/media/Artist/Album/cover.jpg" {
+		t.Fatalf("cover url = %q, want /media/Artist/Album/cover.jpg", coverURL)
+	}
+	//nolint:gosec // G304 - test path under t.TempDir()
+	stored, err := os.ReadFile(filepath.Join(albumDir, "cover.jpg"))
+	if err != nil {
+		t.Fatalf("read cover: %v", err)
+	}
+	if http.DetectContentType(stored) != "image/jpeg" {
+		t.Fatalf("stored cover sniffs as %s, want image/jpeg", http.DetectContentType(stored))
+	}
+	if _, _, derr := image.DecodeConfig(bytes.NewReader(stored)); derr != nil {
+		t.Fatalf("stored cover does not decode: %v", derr)
+	}
+	album, _ := lib.GetAlbum(albumID)
+	if album.CoverArt != coverURL {
+		t.Fatalf("cover_art = %q, want %q", album.CoverArt, coverURL)
+	}
+}
+
+// failingExtractWriter wraps a TagWriter and makes every ExtractCover call
+// fail with a fixed error (missing helper binary, unsupported extension).
+type failingExtractWriter struct {
+	inner TagWriter
+	err   error
+}
+
+func (w failingExtractWriter) WriteFields(path string, fields map[string]interface{}) error {
+	return w.inner.WriteFields(path, fields)
+}
+
+func (w failingExtractWriter) ReadFields(path string) (map[string]interface{}, error) {
+	return w.inner.ReadFields(path)
+}
+
+func (w failingExtractWriter) EmbedCover(path, coverPath string) error {
+	return w.inner.EmbedCover(path, coverPath)
+}
+
+func (w failingExtractWriter) ExtractCover(path, outPath string) (bool, error) {
+	return false, w.err
+}
+
+func TestExtractCoverArtSurfacesHelperErrors(t *testing.T) {
+	svc, lib, _, _, dir := newJobService(t)
+	albumID, _, _ := seedAlbumWithTracks(t, lib, dir, 2)
+
+	svc.tags = failingExtractWriter{inner: svc.tags, err: errors.New("python3: command not found")}
+
+	_, err := svc.ExtractCoverArt(albumID)
+	if err == nil {
+		t.Fatal("want an error when every track's extraction fails")
+	}
+	if !strings.Contains(err.Error(), "python3: command not found") {
+		t.Fatalf("error = %q, want it to contain the helper error", err.Error())
+	}
+	if asNotFoundError(err) {
+		t.Fatalf("error = %v, must not be the bare no-embedded-cover NotFoundError", err)
 	}
 }
 
