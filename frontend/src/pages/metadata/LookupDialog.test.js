@@ -92,11 +92,14 @@ describe('LookupDialog', () => {
 
     await openRelease(user);
 
-    // The low-confidence row is highlighted.
+    // The low-confidence row is highlighted and unchecked by default, so
+    // only the high-confidence row's fields are staged.
     expect(rowFor(1)).toHaveClass('low-confidence');
     expect(rowFor(0)).not.toHaveClass('low-confidence');
+    expect(fieldCheckbox(rowFor(0), 'title')).toBeChecked();
+    expect(fieldCheckbox(rowFor(1), 'title')).not.toBeChecked();
 
-    const applyBtn = screen.getByRole('button', { name: /Stage 3 fields/ });
+    const applyBtn = screen.getByRole('button', { name: /Stage 2 fields/ });
     await user.click(applyBtn);
 
     expect(onApply).toHaveBeenCalledTimes(1);
@@ -104,7 +107,6 @@ describe('LookupDialog', () => {
     expect(entries).toEqual([
       { trackId: 't1', field: 'title', value: 'Blue Train' },
       { trackId: 't1', field: 'year', value: 1963 },
-      { trackId: 't2', field: 'title', value: 'Petra' },
     ]);
     expect(coverUrl).toBeNull();
   });
@@ -116,18 +118,23 @@ describe('LookupDialog', () => {
 
     await openRelease(user);
 
-    // Uncheck the low-confidence row entirely (its row checkbox).
+    // The low-confidence row starts unchecked; its row checkbox toggles
+    // all of its fields at once (check it in, staging its title).
     const row2 = rowFor(1);
+    expect(row2.querySelector('.lookup-row-include input')).not.toBeChecked();
     await user.click(row2.querySelector('.lookup-row-include input'));
     // Uncheck one field on the first row (year).
     await user.click(fieldCheckbox(rowFor(0), 'year'));
 
-    const applyBtn = screen.getByRole('button', { name: /Stage 1 field/ });
+    const applyBtn = screen.getByRole('button', { name: /Stage 2 fields/ });
     await user.click(applyBtn);
 
     expect(onApply).toHaveBeenCalledTimes(1);
     const [entries, coverUrl] = onApply.mock.calls[0];
-    expect(entries).toEqual([{ trackId: 't1', field: 'title', value: 'Blue Train' }]);
+    expect(entries).toEqual([
+      { trackId: 't1', field: 'title', value: 'Blue Train' },
+      { trackId: 't2', field: 'title', value: 'Petra' },
+    ]);
     expect(coverUrl).toBeNull();
   });
 
@@ -138,11 +145,12 @@ describe('LookupDialog', () => {
 
     await openRelease(user);
 
+    // The low-confidence row is unchecked by default: 2 fields staged.
     await user.click(screen.getByLabelText(/Set cover art/));
-    await user.click(screen.getByRole('button', { name: /Stage 3 fields/ }));
+    await user.click(screen.getByRole('button', { name: /Stage 2 fields/ }));
 
     const [entries, coverUrl] = onApply.mock.calls[0];
-    expect(entries).toHaveLength(3);
+    expect(entries).toHaveLength(2);
     expect(coverUrl).toBe('https://coverartarchive.org/release/m1/front');
   });
 

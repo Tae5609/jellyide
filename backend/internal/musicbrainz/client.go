@@ -12,11 +12,13 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const (
@@ -375,28 +377,33 @@ type MappingEntry struct {
 	Confidence float64                `json:"confidence"`
 }
 
-// MapTracks matches local tracks to release tracks: exact disc/track
-// number first (confidence 1), then best normalized-title similarity
-// (Levenshtein ratio). Entries keep the local track order.
+// MapTracks matches local tracks to release tracks in three passes, in
+// order:
+//
+//  1. Exact title: a local track pairs with an unused release track whose
+//     cleaned, normalized title is identical (and non-empty), confidence 1.
+//  2. Similarity: the highest-scoring remaining pair is taken repeatedly
+//     while its TitleSimilarity is at least 0.6, confidence = the score.
+//     Ties prefer a matching track number, then the lower indices.
+//  3. Positional fallback: a remaining local track with a number pairs with
+//     an unused release track of the same number (and the same disc, when
+//     both discs are known), confidence 0.5 — a flagged guess, below the
+//     UI's low-confidence line.
+//
+// Unpaired local tracks get no entry. Entries keep the local track order.
 func MapTracks(release *Release, local []LocalTrack) []MappingEntry {
 	used := make([]bool, len(release.Tracks))
 	results := make([]MappingEntry, len(local))
 	have := make([]bool, len(local))
 
-	// Pass 1: disc/track number match.
+	// Pass 1: exact cleaned+normalized title, confidence 1.
 	for i, lt := range local {
-		if !lt.HasNumber {
+		key := matchKey(lt.Title)
+		if key == "" {
 			continue
 		}
 		for j, rt := range release.Tracks {
-			if used[j] {
-				continue
-			}
-			if rt.Number != lt.Number {
-				continue
-			}
-			// A known local disc must match; an unknown one matches any.
-			if lt.Disc != 0 && rt.Disc != lt.Disc {
+			if used[j] || matchKey(rt.Title) != key {
 				continue
 			}
 			used[j] = true
@@ -406,27 +413,59 @@ func MapTracks(release *Release, local []LocalTrack) []MappingEntry {
 		}
 	}
 
-	// Pass 2: best title similarity among the remaining release tracks.
-	for i, lt := range local {
-		if have[i] {
-			continue
-		}
-		best, bestScore := -1, -1.0
-		for j, rt := range release.Tracks {
-			if used[j] {
+	// Pass 2: the best remaining pair at or above the similarity threshold,
+	// one pair per round; a matching number wins score ties, then the lower
+	// indices (iteration order).
+	const similarityThreshold = 0.6
+	for {
+		bestI, bestJ, bestScore := -1, -1, 0.0
+		bestByNumber := false
+		for i, lt := range local {
+			if have[i] {
 				continue
 			}
-			score := TitleSimilarity(lt.Title, rt.Title)
-			if score > bestScore {
-				best, bestScore = j, score
+			for j, rt := range release.Tracks {
+				if used[j] {
+					continue
+				}
+				score := TitleSimilarity(lt.Title, rt.Title)
+				if score < similarityThreshold {
+					continue
+				}
+				byNumber := lt.HasNumber && lt.Number == rt.Number
+				if score > bestScore || (score == bestScore && byNumber && !bestByNumber) {
+					bestI, bestJ, bestScore, bestByNumber = i, j, score, byNumber
+				}
 			}
 		}
-		if best < 0 {
+		if bestI < 0 {
+			break
+		}
+		used[bestJ] = true
+		results[bestI] = buildEntry(local[bestI], release.Tracks[bestJ], release, bestScore)
+		have[bestI] = true
+	}
+
+	// Pass 3: positional fallback for the remaining numbered local tracks,
+	// confidence 0.5 (a flagged guess, below the UI's low-confidence line).
+	const positionalConfidence = 0.5
+	for i, lt := range local {
+		if have[i] || !lt.HasNumber {
 			continue
 		}
-		used[best] = true
-		results[i] = buildEntry(lt, release.Tracks[best], release, bestScore)
-		have[i] = true
+		for j, rt := range release.Tracks {
+			if used[j] || rt.Number != lt.Number {
+				continue
+			}
+			// A known local disc must match; an unknown one matches any.
+			if lt.Disc != 0 && rt.Disc != lt.Disc {
+				continue
+			}
+			used[j] = true
+			results[i] = buildEntry(lt, rt, release, positionalConfidence)
+			have[i] = true
+			break
+		}
 	}
 
 	out := make([]MappingEntry, 0, len(local))
@@ -474,22 +513,79 @@ func roundTo(v float64, digits int) float64 {
 	}
 }
 
-// NormalizeTitle lower-cases a title and strips everything that is not a
-// letter or digit.
+// matchKey is a title's cleaned, normalized form, used for the exact-title
+// comparison in MapTracks.
+func matchKey(s string) string {
+	return NormalizeTitle(cleanTitleForMatch(s))
+}
+
+// cleanTitleForMatch strips the common non-identity parts of a title before
+// matching: bracketed segments ("(Official MV)"), a leading track-number
+// prefix ("01 - ", "1. "), and whole-word junk (official, lyric, lyrics,
+// mv, video, audio, hd). It is applied to both sides of a comparison, so a
+// clean title is unchanged by it.
+func cleanTitleForMatch(s string) string {
+	s = stripBracketedSegments(s)
+	if m := trackNumberPrefixRe.FindStringIndex(s); m != nil && m[1] < len(s) {
+		s = s[m[1]:]
+	}
+	s = junkWordRe.ReplaceAllString(s, " ")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// trackNumberPrefixRe matches a leading "01 - ", "1. " or "2 " track-number
+// prefix. The match is only removed when a title remains after it.
+var trackNumberPrefixRe = regexp.MustCompile(`^\s*\d{1,3}[-\s.‐‑‒–—]*[-–—.）]?\s*`)
+
+// junkWordRe matches the whole-word junk stripped by cleanTitleForMatch.
+var junkWordRe = regexp.MustCompile(`(?i)\b(official|lyrics|lyric|mv|video|audio|hd)\b`)
+
+// stripBracketedSegments removes the "(...)" and "[...]" segments of s, one
+// level per pass; the passes repeat so "a (x (y)) b" collapses to "a b".
+// Content inside brackets is dropped wholesale.
+func stripBracketedSegments(s string) string {
+	for {
+		var b strings.Builder
+		depth := 0
+		for _, r := range s {
+			switch r {
+			case '(', '[':
+				depth++
+			case ')', ']':
+				if depth > 0 {
+					depth--
+				}
+			default:
+				if depth == 0 {
+					b.WriteRune(r)
+				}
+			}
+		}
+		stripped := b.String()
+		if stripped == s {
+			return stripped
+		}
+		s = stripped
+	}
+}
+
+// NormalizeTitle lower-cases a title (Unicode-aware) and strips everything
+// that is not a letter or digit, so non-Latin scripts such as Thai survive.
 func NormalizeTitle(s string) string {
 	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+	for _, r := range s {
+		r = unicode.ToLower(r)
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
 }
 
-// TitleSimilarity is the Levenshtein ratio of the two normalized titles,
-// in [0,1] (1 means identical).
+// TitleSimilarity is the Levenshtein ratio of the two cleaned, normalized
+// titles, in [0,1] (1 means identical).
 func TitleSimilarity(a, b string) float64 {
-	na, nb := NormalizeTitle(a), NormalizeTitle(b)
+	na, nb := matchKey(a), matchKey(b)
 	if na == nb {
 		if na == "" {
 			return 0
