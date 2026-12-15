@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../api';
 import { useModal } from '../../components/ModalContext';
 import { errorFromResponse, waitForJob } from './useEditorState';
+import { useDialog } from '../../components/a11y';
 
 function fmtValue(v) {
   return v === null || v === undefined ? '∅' : String(v);
@@ -11,6 +12,7 @@ function fmtValue(v) {
 // expandable per-change details. Revert confirms, runs the revert job and
 // reports back so the parent can refresh.
 export default function HistoryDrawer({ albumId, onClose, onReverted, onError }) {
+  const dialogRef = useDialog();
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState({});
@@ -56,17 +58,28 @@ export default function HistoryDrawer({ albumId, onClose, onReverted, onError })
   };
 
   return (
-    <div className="drawer-wrap" role="dialog" aria-label="Change history">
+    <div
+      className="drawer-wrap"
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Change history"
+    >
       <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
       <aside className="drawer">
         <div className="drawer-head">
-          <h3 className="drawer-title">Change History</h3>
+          <h2 className="drawer-title">Change History</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close history">
             ✕
           </button>
         </div>
         <div className="drawer-body">
-          {error && <p className="lookup-error">{error}</p>}
+          {error && (
+            <p className="lookup-error" role="alert">
+              {error}
+            </p>
+          )}
           {!error && entries === null && <p className="lookup-status">Loading history…</p>}
           {entries && entries.length === 0 && (
             <p className="lookup-status">No changes recorded for this album yet.</p>

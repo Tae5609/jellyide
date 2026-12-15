@@ -203,7 +203,7 @@ export default function SyncPage() {
     return (
       <div className="page-container fade-in-up">
         <div className="page-header">
-          <h2 className="page-title">Conflicts</h2>
+          <h1 className="page-title">Conflicts</h1>
         </div>
         <p className="lookup-status">Loading…</p>
       </div>
@@ -213,7 +213,7 @@ export default function SyncPage() {
   return (
     <div className="page-container fade-in-up">
       <div className="page-header">
-        <h2 className="page-title">Conflicts</h2>
+        <h1 className="page-title">Conflicts</h1>
         <p className="page-subtitle">
           Changes made outside JellyIDE, missing files and trashed files.
         </p>
@@ -273,7 +273,7 @@ export default function SyncPage() {
               {groups.map((g) => (
                 <div className="card sync-group" key={g.track_id}>
                   <div className="sync-group-head">
-                    <h3 className="sync-group-title">{g.track_title}</h3>
+                    <h2 className="sync-group-title">{g.track_title}</h2>
                     <div className="sync-group-actions">
                       <button
                         type="button"
@@ -309,7 +309,9 @@ export default function SyncPage() {
                           <th>JellyIDE (DB)</th>
                           <th>File</th>
                           <th>Use</th>
-                          <th></th>
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -382,9 +384,9 @@ export default function SyncPage() {
             missing.map((m) => (
               <div className="card sync-group" key={m.track_id}>
                 <div className="sync-group-head">
-                  <h3 className="sync-group-title">
+                  <h2 className="sync-group-title">
                     {m.title} <span className="sync-muted">· {m.album}</span>
-                  </h3>
+                  </h2>
                 </div>
                 <p className="sync-muted sync-path">
                   Expected at: <code>{m.path}</code>
@@ -445,7 +447,9 @@ export default function SyncPage() {
                   <tr>
                     <th>Original path</th>
                     <th>Moved</th>
-                    <th></th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

@@ -87,7 +87,7 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
 
   return (
     <section className="bulk-section cover-section">
-      <h3 className="bulk-heading">Cover Art</h3>
+      <h2 className="bulk-heading">Cover Art</h2>
       <div
         className={`cover-drop ${dragOver ? 'drag-over' : ''}`}
         onDragOver={(e) => {
@@ -103,7 +103,7 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
         }}
       >
         {broken ? (
-          <div className="cover-placeholder" aria-label="No cover art">
+          <div className="cover-placeholder" role="img" aria-label="No cover art">
             <svg
               width="48"
               height="48"

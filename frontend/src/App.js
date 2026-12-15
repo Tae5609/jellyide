@@ -22,6 +22,7 @@ import Users from './pages/Users';
 import UsersNavLink from './components/UsersNavLink';
 import Logo from './components/Logo';
 import { Icon } from './components/ui';
+import { useDocumentTitle } from './components/a11y';
 import Setup from './pages/Setup';
 
 const IconDownload = () => <Icon name="download" size={18} />;
@@ -172,6 +173,7 @@ function useGlobalGoto() {
 function Shell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
+  useDocumentTitle(getPageTitle(location.pathname));
   const { user, providers, logout } = useAuth();
   useGlobalGoto();
 
@@ -193,6 +195,9 @@ function Shell() {
 
   return (
     <div className="app-container">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <header className="mobile-topbar">
         <button
           type="button"
@@ -288,7 +293,7 @@ function Shell() {
         <div className="sidebar-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
       )}
 
-      <main className="main-content">
+      <main className="main-content" id="main-content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Navigate to="/downloads" replace />} />
           <Route path="/downloads" element={<Downloads />} />
@@ -312,12 +317,44 @@ function Shell() {
   );
 }
 
+// PublicPage wraps the signed-out pages in the main landmark and names
+// the browser tab after them.
+function PublicPage({ title, children }) {
+  useDocumentTitle(title);
+  return (
+    <main id="main-content" tabIndex={-1}>
+      {children}
+    </main>
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginRoute />} />
-      <Route path="/register" element={<RegisterRoute />} />
-      <Route path="/setup" element={<Setup />} />
+      <Route
+        path="/login"
+        element={
+          <PublicPage title="Sign in">
+            <LoginRoute />
+          </PublicPage>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicPage title="Create account">
+            <RegisterRoute />
+          </PublicPage>
+        }
+      />
+      <Route
+        path="/setup"
+        element={
+          <PublicPage title="First-run setup">
+            <Setup />
+          </PublicPage>
+        }
+      />
       <Route
         path="/*"
         element={

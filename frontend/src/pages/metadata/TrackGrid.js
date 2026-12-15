@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FIELDS, INT_MAX, currentValue, formatDuration, originalValue } from './useEditorState';
 import { Checkbox, Icon } from '../../components/ui';
+import { useDialog } from '../../components/a11y';
 
 // SyncChip marks a track whose sync state needs attention (T16): a
 // conflict (changed outside JellyIDE) or a missing file. Clicking it goes
@@ -132,6 +133,7 @@ export default function TrackGrid({
   const navigate = useNavigate();
   const [colMenuOpen, setColMenuOpen] = useState(false);
   const [sheetTrackId, setSheetTrackId] = useState(null);
+  const sheetRef = useDialog(Boolean(sheetTrackId));
   const [sheetDrafts, setSheetDrafts] = useState({});
   const anchorRef = useRef(null);
   const colMenuRef = useRef(null);
@@ -343,7 +345,9 @@ export default function TrackGrid({
             </th>
             {cols.map(colHeader)}
             <th>Duration</th>
-            <th className="th-track-actions"></th>
+            <th className="th-track-actions">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -427,13 +431,13 @@ export default function TrackGrid({
       {tracks.map((track, idx) => {
         const dirty = dirtyTracks.has(track.id);
         return (
+          // The card is clickable for pointer users; the title button is
+          // the keyboard and screen-reader way in (no nested controls).
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
           <div
             className="track-card md-track-card"
             key={track.id}
-            role="button"
-            tabIndex={0}
             onClick={() => openSheet(track.id)}
-            onKeyDown={(e) => e.key === 'Enter' && openSheet(track.id)}
           >
             <div className="track-card-head">
               <span className="track-idx">
@@ -448,19 +452,29 @@ export default function TrackGrid({
                 }}
               />
               <button
+                type="button"
                 className="icon-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDeleteTrack(track.id);
                 }}
                 title="Delete track from DB"
+                aria-label={`Delete ${track.title} from the database`}
               >
                 <TrashIcon />
               </button>
             </div>
-            <div className={`track-old ${dirty ? 'modified' : ''}`}>
+            <button
+              type="button"
+              className={`track-old md-card-open ${dirty ? 'modified' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                openSheet(track.id);
+              }}
+            >
               {currentValue(edits, track, 'title') || track.title}
-            </div>
+              <span className="sr-only"> (edit)</span>
+            </button>
             <div className="md-card-sub">
               {textOf(currentValue(edits, track, 'artist')) || textOf(track.album_artist) || '—'}
             </div>
@@ -553,9 +567,16 @@ export default function TrackGrid({
         {sheetTrack && (
           <>
             <div className="md-sheet-backdrop" onClick={closeSheet} aria-hidden="true" />
-            <div className="md-sheet" role="dialog" aria-label={`Edit ${sheetTrack.title}`}>
+            <div
+              className="md-sheet"
+              ref={sheetRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Edit ${sheetTrack.title}`}
+            >
               <div className="md-sheet-head">
-                <h3>Edit track</h3>
+                <h2>Edit track</h2>
                 <button type="button" className="icon-btn" onClick={closeSheet} aria-label="Close">
                   ✕
                 </button>

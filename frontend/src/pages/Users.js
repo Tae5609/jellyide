@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useModal } from '../components/ModalContext';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
 import { Checkbox, Icon } from '../components/ui';
+import { useDialog } from '../components/a11y';
 
 // messageFrom extracts the server's error message from a failed response.
 async function messageFrom(res, fallback) {
@@ -199,7 +200,7 @@ export default function Users() {
     <div className="page-container fade-in-up">
       <div className="page-header-row">
         <div>
-          <h2 className="page-title">Users</h2>
+          <h1 className="page-title">Users</h1>
           <p className="page-subtitle">Manage accounts and registration</p>
         </div>
         <button type="button" className="btn-primary" onClick={() => setDialog({ type: 'create' })}>
@@ -208,7 +209,11 @@ export default function Users() {
         </button>
       </div>
 
-      {loadError && <p className="settings-msg error">{loadError}</p>}
+      {loadError && (
+        <p className="settings-msg error" role="alert">
+          {loadError}
+        </p>
+      )}
       {users === null && !loadError && (
         <div className="auth-loader">
           <span className="spinner" aria-hidden="true" />
@@ -220,7 +225,7 @@ export default function Users() {
         <div className="card card-flush">
           {users.length === 0 ? (
             <div className="empty-state">
-              <h3>No users</h3>
+              <h2>No users</h2>
               <p>Create the first account to get started.</p>
             </div>
           ) : (
@@ -313,6 +318,8 @@ export default function Users() {
 }
 
 function DialogFrame({ title, onClose, children }) {
+  const ref = useDialog();
+  const id = useId();
   // Escape closes the dialog, like the app's confirm/alert modals.
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -329,8 +336,17 @@ function DialogFrame({ title, onClose, children }) {
         if (e.target === e.currentTarget) onClose(false);
       }}
     >
-      <div className="modal-content fade-in-up">
-        <h3 className="modal-title">{title}</h3>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        className="modal-content fade-in-up"
+      >
+        <h2 className="modal-title" id={`${id}-title`}>
+          {title}
+        </h2>
         {children}
       </div>
     </div>
@@ -372,7 +388,11 @@ function CreateUserDialog({ onClose }) {
   return (
     <DialogFrame title="Create user" onClose={(ok) => onClose(false)}>
       <form onSubmit={submit}>
-        {error && <p className="settings-msg error">{error}</p>}
+        {error && (
+          <p className="settings-msg error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="settings-field">
           <label className="settings-label" htmlFor="create-username">
             Username
@@ -467,7 +487,11 @@ function ResetPasswordDialog({ target, onClose }) {
   return (
     <DialogFrame title={`Reset password for ${target.username}`} onClose={() => onClose(false)}>
       <form onSubmit={submit}>
-        {error && <p className="settings-msg error">{error}</p>}
+        {error && (
+          <p className="settings-msg error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="settings-field">
           <label className="settings-label" htmlFor="reset-password">
             New password

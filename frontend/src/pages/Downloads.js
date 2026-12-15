@@ -111,7 +111,7 @@ export default function Downloads() {
   return (
     <div className="page-container fade-in-up">
       <div className="page-header">
-        <h2 className="page-title">Downloads</h2>
+        <h1 className="page-title">Downloads</h1>
         <p className="page-subtitle">Fetch music directly from YouTube</p>
       </div>
 
@@ -165,7 +165,7 @@ export default function Downloads() {
         <div className="card card-flush fade-in-up">
           <div className="playlist-head">
             <div>
-              <h3 className="playlist-title">{playlist.title}</h3>
+              <h2 className="playlist-title">{playlist.title}</h2>
               <p className="playlist-count">{playlist.items.length} tracks detected</p>
             </div>
             <button

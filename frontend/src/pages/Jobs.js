@@ -188,7 +188,7 @@ export default function Jobs() {
     <div className="page-container fade-in-up">
       <div className="page-header-row">
         <div>
-          <h2 className="page-title">Background Jobs</h2>
+          <h1 className="page-title">Background Jobs</h1>
           <p className="page-subtitle">Monitor downloads and library scans</p>
         </div>
         <div className="page-header-actions">
@@ -227,7 +227,7 @@ export default function Jobs() {
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <h3>No Active Jobs</h3>
+            <h2>No Active Jobs</h2>
             <p>Your job queue is currently empty.</p>
           </div>
         ) : (

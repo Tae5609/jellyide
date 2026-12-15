@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useId } from 'react';
+import { useDialog } from './a11y';
 
 const ModalContext = createContext();
 
@@ -54,25 +55,45 @@ export function ModalProvider({ children }) {
   return (
     <ModalContext.Provider value={{ showAlert, showConfirm, isOpen: modal !== null }}>
       {children}
-      {modal && (
-        <div className="modal-backdrop">
-          <div className="modal-content fade-in-up">
-            <h3 className="modal-title">{modal.title}</h3>
-            <p className="modal-message">{modal.message}</p>
-            <div className="modal-actions">
-              {modal.type === 'confirm' && (
-                <button className="btn-secondary" onClick={modal.onCancel}>
-                  Cancel
-                </button>
-              )}
-              <button className="btn-primary" onClick={modal.onConfirm}>
-                {modal.type === 'confirm' ? 'Confirm' : 'OK'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {modal && <ModalDialog modal={modal} />}
     </ModalContext.Provider>
+  );
+}
+
+// ModalDialog renders the app's alert/confirm modal: an alertdialog with
+// focus moved inside (Cancel first, the safe choice) and returned after.
+function ModalDialog({ modal }) {
+  const ref = useDialog();
+  const id = useId();
+  return (
+    <div className="modal-backdrop">
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-message`}
+        className="modal-content fade-in-up"
+      >
+        <h2 className="modal-title" id={`${id}-title`}>
+          {modal.title}
+        </h2>
+        <p className="modal-message" id={`${id}-message`}>
+          {modal.message}
+        </p>
+        <div className="modal-actions">
+          {modal.type === 'confirm' && (
+            <button className="btn-secondary" onClick={modal.onCancel}>
+              Cancel
+            </button>
+          )}
+          <button className="btn-primary" onClick={modal.onConfirm}>
+            {modal.type === 'confirm' ? 'Confirm' : 'OK'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

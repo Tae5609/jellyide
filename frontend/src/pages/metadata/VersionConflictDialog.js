@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { RadioGroup } from '../../components/ui';
+import { useDialog } from '../../components/a11y';
 
 const PICKS = [
   { value: 'theirs', label: 'Theirs' },
@@ -42,6 +43,7 @@ export default function VersionConflictDialog({
   onResolve,
   onClose,
 }) {
+  const dialogRef = useDialog();
   // Per (trackId.field): 'theirs' | 'mine'. Default 'theirs' — never
   // overwrite a value the user has not seen.
   const [choices, setChoices] = useState({});
@@ -106,10 +108,17 @@ export default function VersionConflictDialog({
   };
 
   return (
-    <div className="overlay" role="dialog" aria-label="Version conflict">
+    <div
+      className="overlay"
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Version conflict"
+    >
       <div className="dialog review-dialog fade-in-up">
         <div className="dialog-head">
-          <h3 className="dialog-title">Changes made elsewhere</h3>
+          <h2 className="dialog-title">Changes made elsewhere</h2>
           <button
             type="button"
             className="icon-btn"
