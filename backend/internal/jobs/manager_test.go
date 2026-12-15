@@ -548,3 +548,94 @@ func TestNullTimeJSON(t *testing.T) {
 		t.Fatal("null unmarshal must stay invalid")
 	}
 }
+
+func TestListJobsPagesNewestFirst(t *testing.T) {
+	m := newTestManager(t)
+	for i := 0; i < 5; i++ {
+		if _, err := m.CreateJob(TypeDownload, map[string]int{"n": i}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	if _, err := m.CreateJob(TypeScan, map[string]string{"path": "/m"}); err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := m.ListJobs("", 2, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 6 || len(page.Jobs) != 2 || page.Limit != 2 || page.Offset != 0 {
+		t.Fatalf("page 1 = total %d, %d jobs, limit %d", page.Total, len(page.Jobs), page.Limit)
+	}
+	if page.Jobs[0].Type != TypeScan {
+		t.Fatalf("newest job = %s, want scan", page.Jobs[0].Type)
+	}
+
+	last, err := m.ListJobs("", 2, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(last.Jobs) != 2 || last.Jobs[1].Details != `{"n":0}` {
+		t.Fatalf("last page = %+v", last.Jobs)
+	}
+
+	scans, err := m.ListJobs(TypeScan, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scans.Total != 1 || len(scans.Jobs) != 1 || scans.Limit != DefaultPageSize {
+		t.Fatalf("scan filter = total %d, %d jobs, limit %d", scans.Total, len(scans.Jobs), scans.Limit)
+	}
+
+	big, err := m.ListJobs("", 10_000, -3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if big.Limit != MaxPageSize || big.Offset != 0 {
+		t.Fatalf("clamped = limit %d offset %d", big.Limit, big.Offset)
+	}
+}
+
+func TestFailInterruptedOnlyTouchesUnfinishedJobsOfThatType(t *testing.T) {
+	m := newTestManager(t)
+	running, _ := m.CreateJob(TypeScan, nil)
+	done, _ := m.CreateJob(TypeScan, nil)
+	dl, _ := m.CreateJob(TypeDownload, nil)
+	if err := m.UpdateJobStatus(running.ID, StatusRunning, "10 tracks found", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UpdateJobStatus(done.ID, StatusCompleted, "100%", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := m.FailInterrupted(TypeScan); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]JobStatus{running.ID: StatusFailed, done.ID: StatusCompleted, dl.ID: StatusQueued} {
+		got, err := m.GetJob(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != want {
+			t.Fatalf("job %s = %s, want %s", id, got.Status, want)
+		}
+	}
+}
+
+func TestGetJobsByStatus(t *testing.T) {
+	m := newTestManager(t)
+	a, _ := m.CreateJob(TypeDownload, nil)
+	b, _ := m.CreateJob(TypeDownload, nil)
+	_, _ = m.CreateJob(TypeScan, nil)
+	if err := m.UpdateJobStatus(b.ID, StatusCompleted, "100%", ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.GetJobsByStatus(TypeDownload, StatusQueued, StatusDownloading)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != a.ID {
+		t.Fatalf("got %+v, want only %s", got, a.ID)
+	}
+}

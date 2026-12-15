@@ -404,12 +404,28 @@ func TestGetJobsEmpty(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get jobs: got %d, want 200", rec.Code)
 	}
-	var body []*jobs.Job
+	var body jobs.JobPage
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if len(body) != 0 {
-		t.Fatalf("jobs = %d entries, want 0", len(body))
+	if body.Jobs == nil || len(body.Jobs) != 0 || body.Total != 0 || body.Limit != jobs.DefaultPageSize {
+		t.Fatalf("page = %+v, want an empty page with the default limit", body)
+	}
+}
+
+func TestGetJobsRejectsBadPaging(t *testing.T) {
+	h, _, _, _, _ := newTestRouter(t)
+	for _, q := range []string{"limit=0", "limit=x", "offset=-1"} {
+		if rec := get(t, h, "/api/jobs?"+q); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: got %d, want 400", q, rec.Code)
+		}
+	}
+}
+
+func TestGetJobUnknown(t *testing.T) {
+	h, _, _, _, _ := newTestRouter(t)
+	if rec := get(t, h, "/api/jobs/nope"); rec.Code != http.StatusNotFound {
+		t.Fatalf("got %d, want 404", rec.Code)
 	}
 }
 
@@ -1338,5 +1354,31 @@ func TestSetConfigOversizedBody(t *testing.T) {
 	}
 	if d.GetLimit() != limit || d.GetProxy() != proxy {
 		t.Fatalf("settings changed: limit %d->%d, proxy length %d->%d", limit, d.GetLimit(), len(proxy), len(d.GetProxy()))
+	}
+}
+
+func TestGetJobByIDAndTypeFilter(t *testing.T) {
+	h, _, _, jm, _ := newTestRouter(t)
+	scan, err := jm.CreateJob(jobs.TypeScan, map[string]string{"path": "/m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jm.CreateJob(jobs.TypeDownload, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := get(t, h, "/api/jobs/"+scan.ID)
+	var job jobs.Job
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &job) != nil || job.ID != scan.ID {
+		t.Fatalf("get job: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = get(t, h, "/api/jobs?type=scan&limit=5")
+	var page jobs.JobPage
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || len(page.Jobs) != 1 || page.Jobs[0].ID != scan.ID || page.Limit != 5 {
+		t.Fatalf("scan page = %+v", page)
 	}
 }

@@ -103,21 +103,26 @@ func TestSPAHandler(t *testing.T) {
 	handler := newSPAHandler(dir)
 
 	tests := []struct {
-		path string
-		code int
-		body string
+		path  string
+		code  int
+		body  string
+		cache string
 	}{
-		{"/", http.StatusOK, "<html>index</html>"},
-		{"/library", http.StatusOK, "<html>index</html>"},
-		{"/static/app.js", http.StatusOK, "console.log(1)"},
-		{"/static/missing.js", http.StatusNotFound, ""},
-		{"/missing.css", http.StatusNotFound, ""},
+		{"/", http.StatusOK, "<html>index</html>", cacheRevalidate},
+		{"/library", http.StatusOK, "<html>index</html>", cacheRevalidate},
+		{"/index.html", http.StatusMovedPermanently, "", ""},
+		{"/static/app.js", http.StatusOK, "console.log(1)", cacheImmutable},
+		{"/static/missing.js", http.StatusNotFound, "", ""},
+		{"/missing.css", http.StatusNotFound, "", ""},
 	}
 	for _, tt := range tests {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 		if rec.Code != tt.code {
 			t.Fatalf("%s: status = %d, want %d", tt.path, rec.Code, tt.code)
+		}
+		if got := rec.Header().Get("Cache-Control"); tt.cache != "" && got != tt.cache {
+			t.Fatalf("%s: Cache-Control = %q, want %q", tt.path, got, tt.cache)
 		}
 		if tt.body != "" && rec.Body.String() != tt.body {
 			t.Fatalf("%s: body = %q, want %q", tt.path, rec.Body.String(), tt.body)

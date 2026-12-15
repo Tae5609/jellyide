@@ -15,7 +15,6 @@ export default function Library() {
   const [albums, setAlbums] = useState([]);
   const [scanning, setScanning] = useState(false);
   const scanPollRef = useRef(null);
-  const scanBaselineRef = useRef(null);
 
   // Mount-only: load the artists once and stop any scan poll on unmount.
   // The latest closures are read through a ref so the effect does not
@@ -24,6 +23,7 @@ export default function Library() {
   useEffect(() => {
     const current = latest.current;
     current.fetchArtists();
+    current.resumeRunningScan();
     return () => current.stopScanWatch();
   }, []);
 
@@ -56,45 +56,28 @@ export default function Library() {
       clearInterval(scanPollRef.current);
       scanPollRef.current = null;
     }
-    scanBaselineRef.current = null;
   };
-  latest.current.fetchArtists = fetchArtists;
-  latest.current.stopScanWatch = stopScanWatch;
 
-  // Newest scan job wins on created_at; ties break on id so the result
-  // is a total order that does not depend on the array order of the
-  // /jobs response, which is not guaranteed stable across polls.
-  const newestScanJob = (scanJobs) =>
-    scanJobs.reduce((a, b) => {
-      const ta = new Date(a.created_at).getTime();
-      const tb = new Date(b.created_at).getTime();
-      return ta > tb || (ta === tb && a.id >= b.id) ? a : b;
-    });
+  // The newest scan job, or null when there is none. The server runs at
+  // most one scan at a time and creates the job before POST /library/scan
+  // returns, so the newest scan job is always the one to follow.
+  const latestScanJob = async () => {
+    const res = await apiFetch('/jobs?type=scan&limit=1');
+    const data = (await res.json()) || {};
+    return (data.jobs || [])[0] || null;
+  };
 
-  // True once the scan started by triggerScan reaches a terminal state.
-  // The baseline (captured right after the scan starts) records the job
-  // statuses at that moment, so older completed scans still sitting in
-  // the jobs table are not mistaken for the new scan finishing. Failed
-  // scans end the watch too: a scan that dies partway may already have
-  // written artists to the library, so they refetch in both cases.
+  // True once the newest scan reached a terminal state. Failed scans end
+  // the watch too: a scan that dies partway may already have written
+  // artists to the library, so they refetch in both cases.
   const scanSettled = async () => {
-    let jobs;
+    let job;
     try {
-      const res = await apiFetch('/jobs');
-      jobs = (await res.json()) || [];
+      job = await latestScanJob();
     } catch (e) {
       return false; // transient network error: keep watching
     }
-    const scanJobs = jobs.filter((j) => j.type === 'scan');
-    if (scanJobs.length === 0) return false;
-    if (scanBaselineRef.current === null) {
-      scanBaselineRef.current = new Map(scanJobs.map((j) => [j.id, j.status]));
-      const newest = newestScanJob(scanJobs);
-      return SCAN_TERMINAL.includes(newest.status);
-    }
-    return scanJobs.some(
-      (j) => SCAN_TERMINAL.includes(j.status) && scanBaselineRef.current.get(j.id) !== j.status,
-    );
+    return !job || SCAN_TERMINAL.includes(job.status);
   };
 
   const finishScanWatch = () => {
@@ -114,10 +97,36 @@ export default function Library() {
     }, SCAN_POLL_MS);
   };
 
+  // A scan that is already running (started elsewhere, or before a page
+  // reload) keeps the SCAN button busy until it ends.
+  const resumeRunningScan = async () => {
+    try {
+      const job = await latestScanJob();
+      if (job && !SCAN_TERMINAL.includes(job.status)) {
+        setScanning(true);
+        watchScanCompletion();
+      }
+    } catch (e) {
+      // No job list: the button simply stays available.
+    }
+  };
+
+  latest.current.fetchArtists = fetchArtists;
+  latest.current.stopScanWatch = stopScanWatch;
+  latest.current.resumeRunningScan = resumeRunningScan;
+
   const triggerScan = async () => {
     setScanning(true);
     try {
       const res = await apiFetch('/library/scan', { method: 'POST' });
+      if (res.status === 409) {
+        showAlert(
+          'Scan already running',
+          'A library scan is already in progress. Follow it in the Jobs tab.',
+        );
+        watchScanCompletion();
+        return;
+      }
       if (!res.ok) throw new Error('Failed to start scan');
       showAlert(
         'Library scan started',

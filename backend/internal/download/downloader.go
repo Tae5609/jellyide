@@ -143,15 +143,13 @@ func NewDownloader(jobManager *jobs.Manager, s *scanner.Scanner, downloadDir str
 	d.cond = sync.NewCond(&d.mu)
 
 	// Recover queued jobs from DB on startup
-	allJobs, err := jobManager.GetAllJobs()
+	pending, err := jobManager.GetJobsByStatus(jobs.TypeDownload, jobs.StatusQueued, jobs.StatusDownloading)
 	if err == nil {
-		for _, j := range allJobs {
-			if j.Type == jobs.TypeDownload && (j.Status == jobs.StatusQueued || j.Status == jobs.StatusDownloading) {
-				if uerr := jobManager.UpdateJobStatus(j.ID, jobs.StatusQueued, "0%", ""); uerr != nil {
-					log.Printf("download: requeue job %s: %v", j.ID, uerr)
-				}
-				d.queue <- j.ID
+		for _, j := range pending {
+			if uerr := jobManager.UpdateJobStatus(j.ID, jobs.StatusQueued, "0%", ""); uerr != nil {
+				log.Printf("download: requeue job %s: %v", j.ID, uerr)
 			}
+			d.queue <- j.ID
 		}
 	}
 

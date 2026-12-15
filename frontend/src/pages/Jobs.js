@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
 import { Icon } from '../components/ui';
+
+// Jobs per page. The server pages the jobs table, so the page never loads
+// the whole history at once.
+export const JOBS_PAGE_SIZE = 25;
 
 // Errors longer than this are shown truncated with a "details" expander.
 const ERROR_TRUNCATE_AT = 80;
@@ -41,25 +45,38 @@ function isRetryScheduled(job) {
 export default function Jobs() {
   const { showAlert } = useModal();
   const [jobs, setJobs] = useState([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [failedDownloadCount, setFailedDownloadCount] = useState(0);
   const [retryingIds, setRetryingIds] = useState(() => new Set());
   const [retryingAll, setRetryingAll] = useState(false);
   const [expandedErrors, setExpandedErrors] = useState(() => new Set());
 
-  const fetchJobs = async () => {
+  const fetchJobs = useCallback(async () => {
     try {
-      const res = await apiFetch('/jobs');
-      const data = await res.json();
-      setJobs(data || []);
+      const res = await apiFetch(`/jobs?limit=${JOBS_PAGE_SIZE}&offset=${page * JOBS_PAGE_SIZE}`);
+      const data = (await res.json()) || {};
+      const count = data.total || 0;
+      setTotal(count);
+      setFailedDownloadCount(data.failed_downloads || 0);
+      // The page can run past the end after "Clear Completed": step back
+      // to the last page that still has jobs.
+      const lastPage = Math.max(0, Math.ceil(count / JOBS_PAGE_SIZE) - 1);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setJobs(data.jobs || []);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [page]);
 
   useEffect(() => {
     fetchJobs();
     const interval = setInterval(fetchJobs, 2000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchJobs]);
 
   // readError extracts {"error": ...} from a failed response body; null
   // when the body is not JSON or has no error field.
@@ -136,7 +153,9 @@ export default function Jobs() {
     }
   };
 
-  const failedDownloadCount = jobs.filter(isFailedDownload).length;
+  const pageCount = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE));
+  const firstShown = total === 0 ? 0 : page * JOBS_PAGE_SIZE + 1;
+  const lastShown = Math.min(total, (page + 1) * JOBS_PAGE_SIZE);
 
   const renderBadges = (job) => (
     <span className="job-badges">
@@ -293,6 +312,34 @@ export default function Jobs() {
                 </div>
               ))}
             </div>
+            {total > JOBS_PAGE_SIZE && (
+              <nav className="pager" aria-label="Jobs pages">
+                <span className="pager-status" aria-live="polite">
+                  {`${firstShown}–${lastShown} of ${total}`}
+                </span>
+                <div className="pager-buttons">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                  >
+                    <Icon name="chevronLeft" />
+                    Newer
+                  </button>
+                  <span className="pager-page">{`Page ${page + 1} of ${pageCount}`}</span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                    disabled={page >= pageCount - 1}
+                  >
+                    Older
+                    <Icon name="chevronRight" />
+                  </button>
+                </div>
+              </nav>
+            )}
           </>
         )}
       </div>

@@ -91,14 +91,11 @@ function mockSyncApi() {
       // Empty body on success (the handler writes no payload).
       return new Response(null, { status: 200 });
     }
-    if (url.startsWith('/api/jobs')) {
-      return new Response(
-        JSON.stringify([
-          { id: 'r1', status: 'completed', details: '{}' },
-          { id: 'ra1', status: 'completed', details: '{}' },
-        ]),
-        { status: 200 },
-      );
+    if (url.startsWith('/api/jobs/')) {
+      const id = url.slice('/api/jobs/'.length);
+      return new Response(JSON.stringify({ id, status: 'completed', details: '{}' }), {
+        status: 200,
+      });
     }
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
   });

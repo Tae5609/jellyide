@@ -37,6 +37,7 @@ func RegisterRoutes(r *mux.Router, d *download.Downloader, lib *library.Service,
 
 	// Job APIs
 	r.HandleFunc("/jobs", getJobs(jm)).Methods("GET")
+	r.HandleFunc("/jobs/{id}", getJob(jm)).Methods("GET")
 	r.HandleFunc("/jobs/clear", clearJobs(jm)).Methods("POST")
 	r.HandleFunc("/jobs/{id}/retry", retryJob(d)).Methods("POST")
 	r.HandleFunc("/jobs/retry-failed", retryFailedJobs(d)).Methods("POST")
@@ -250,14 +251,47 @@ func queueDownloads(d *download.Downloader) http.HandlerFunc {
 	}
 }
 
+// getJobs: GET /api/jobs?limit=&offset=&type= returns one page of jobs,
+// newest first, with the total count for the pager.
 func getJobs(jm *jobs.Manager) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		jobsList, err := jm.GetAllJobs()
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		limit, offset := 0, 0
+		var err error
+		if v := q.Get("limit"); v != "" {
+			if limit, err = strconv.Atoi(v); err != nil || limit < 1 {
+				sendJSONError(w, "limit must be a positive integer", http.StatusBadRequest)
+				return
+			}
+		}
+		if v := q.Get("offset"); v != "" {
+			if offset, err = strconv.Atoi(v); err != nil || offset < 0 {
+				sendJSONError(w, "offset must be a non-negative integer", http.StatusBadRequest)
+				return
+			}
+		}
+		page, err := jm.ListJobs(jobs.JobType(q.Get("type")), limit, offset)
 		if err != nil {
 			sendJSONError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, jobsList)
+		writeJSON(w, page)
+	}
+}
+
+// getJob: GET /api/jobs/{id} returns one job (404 when unknown).
+func getJob(jm *jobs.Manager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		job, err := jm.GetJob(mux.Vars(r)["id"])
+		if errors.Is(err, sql.ErrNoRows) {
+			sendJSONError(w, "job not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			sendJSONError(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, job)
 	}
 }
 
@@ -471,6 +505,10 @@ func deleteTrack(lib *library.Service) http.HandlerFunc {
 func triggerScan(s *scanner.Scanner) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		err := s.Scan()
+		if errors.Is(err, scanner.ErrScanRunning) {
+			sendJSONError(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if err != nil {
 			sendJSONError(w, err.Error(), http.StatusInternalServerError)
 			return

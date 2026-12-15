@@ -127,6 +127,11 @@ func main() {
 	// editor, the scanner's file reads and the conflict resolutions.
 	libService := library.NewService(database, downloadDir)
 	jobManager := jobs.NewManager(database)
+	// A scan is not resumed after a restart: close out any that were cut
+	// off so they do not read "running" forever.
+	if err := jobManager.FailInterrupted(jobs.TypeScan); err != nil {
+		log.Printf("Failed to close interrupted scan jobs: %v", err)
+	}
 	pyTags := metadata.NewPythonTagWriter()
 	musicScanner := scanner.NewScanner(libService, jobManager, downloadDir)
 	musicScanner.Tags = pyTags
@@ -336,6 +341,17 @@ func newMediaHandler(musicDir string) http.Handler {
 // unknown extensionless paths fall back to index.html so client-side routes
 // work. A missing asset (a path with an extension) returns 404 instead of
 // the HTML shell.
+// Cache policy for the frontend build. Files under static/ carry a content
+// hash in their name, so they never change and may be cached for a year.
+// Everything else (index.html, the manifest, the logo) keeps its name
+// across builds and must be revalidated on every load: without that, a
+// browser that reaches "/" through a redirect (the SSO callback) reuses a
+// heuristically cached index.html that points at an older build.
+const (
+	cacheImmutable  = "public, max-age=31536000, immutable"
+	cacheRevalidate = "no-cache"
+)
+
 func newSPAHandler(buildDir string) http.Handler {
 	fileServer := http.FileServer(http.Dir(buildDir))
 	index := filepath.Join(buildDir, "index.html")
@@ -349,6 +365,11 @@ func newSPAHandler(buildDir string) http.Handler {
 				info, err := os.Stat(full)
 				switch {
 				case err == nil && !info.IsDir():
+					if strings.HasPrefix(filepath.ToSlash(clean), "static/") {
+						w.Header().Set("Cache-Control", cacheImmutable)
+					} else {
+						w.Header().Set("Cache-Control", cacheRevalidate)
+					}
 					r2 := r.Clone(r.Context())
 					r2.URL.Path = "/" + filepath.ToSlash(clean)
 					fileServer.ServeHTTP(w, r2)
@@ -366,6 +387,7 @@ func newSPAHandler(buildDir string) http.Handler {
 				}
 			}
 		}
+		w.Header().Set("Cache-Control", cacheRevalidate)
 		http.ServeFile(w, r, index)
 	})
 }

@@ -6,8 +6,8 @@ import Library from './Library';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-// jobs: list returned by GET /api/jobs (a function is called per request,
-// so tests can mutate job state between polls).
+// jobs: the newest scan jobs returned by GET /api/jobs?type=scan (a
+// function is called per request, so tests can change them between polls).
 function makeFetch({ scanStatus = 202, artists = [], jobs = [] } = {}) {
   return jest.fn(async (url) => {
     if (url === '/api/library/artists') {
@@ -20,9 +20,9 @@ function makeFetch({ scanStatus = 202, artists = [], jobs = [] } = {}) {
     if (url === '/api/library/scan') {
       return new Response(null, { status: scanStatus });
     }
-    if (url === '/api/jobs') {
+    if (url.startsWith('/api/jobs')) {
       const list = typeof jobs === 'function' ? jobs() : jobs;
-      return new Response(JSON.stringify(list), { status: 200 });
+      return new Response(JSON.stringify({ jobs: list, total: list.length }), { status: 200 });
     }
     return new Response(null, { status: 500 });
   });
@@ -60,42 +60,34 @@ async function clickScan(container) {
   });
 }
 
-// Renders the Library page with a fetch mock whose scan job can be
-// flipped to a terminal status between polls, and whose artist list
-// grows on every fetch (so refetches are observable).
-async function renderScanWatch({ finalArtist = 'New Artist' } = {}) {
-  const staleJob = {
-    id: 'scan-old',
-    type: 'scan',
-    status: 'completed',
-    details: '',
-    progress: '100%',
-    created_at: '2026-11-01T00:00:00Z',
-  };
-  let newJobStatus = 'running';
+// Renders the Library page with a fetch mock that behaves like the
+// server: the newest scan job is a completed one until SCAN is clicked
+// (or `runningOnLoad` is set), then a new running job whose status the
+// test flips with finishScan. The artist list grows on every fetch, so
+// refetches are observable.
+async function renderScanWatch({ finalArtist = 'New Artist', runningOnLoad = false } = {}) {
+  const staleJob = { id: 'scan-old', type: 'scan', status: 'completed' };
+  let newJob = runningOnLoad ? { id: 'scan-new', type: 'scan', status: 'running' } : null;
   let artistFetchCount = 0;
-  const fetchImpl = jest.fn(async (url) => {
+  const fetchImpl = jest.fn(async (url, init = {}) => {
     if (url === '/api/library/artists') {
       artistFetchCount += 1;
       const list = artistFetchCount === 1 ? [] : [{ id: 'a1', name: finalArtist }];
       return new Response(JSON.stringify(list), { status: 200 });
     }
-    if (url === '/api/library/scan') {
+    if (url === '/api/library/scan' && init.method === 'POST') {
+      if (newJob && newJob.status === 'running') {
+        return new Response(JSON.stringify({ error: 'a library scan is already running' }), {
+          status: 409,
+        });
+      }
+      newJob = { id: 'scan-new', type: 'scan', status: 'running' };
       return new Response(null, { status: 202 });
     }
-    if (url === '/api/jobs') {
-      const jobs = [
-        staleJob,
-        {
-          id: 'scan-new',
-          type: 'scan',
-          status: newJobStatus,
-          details: '',
-          progress: '50%',
-          created_at: '2026-11-22T00:00:00Z',
-        },
-      ];
-      return new Response(JSON.stringify(jobs), { status: 200 });
+    if (url === '/api/jobs?type=scan&limit=1') {
+      return new Response(JSON.stringify({ jobs: [newJob || staleJob], total: 1 }), {
+        status: 200,
+      });
     }
     return new Response('[]', { status: 200 });
   });
@@ -103,56 +95,7 @@ async function renderScanWatch({ finalArtist = 'New Artist' } = {}) {
   return {
     ...view,
     finishScan: (status) => {
-      newJobStatus = status;
-    },
-    artistFetchCount: () => artistFetchCount,
-  };
-}
-
-// Two scan jobs share a created_at timestamp (same-second starts). The
-// /jobs array order may differ between polls, and the settled decision
-// must not depend on it. The id tiebreak makes the running job
-// (id 'scan-tie-2') win the tie in both orders.
-async function renderTieScanWatch({ staleFirst = true } = {}) {
-  const tiedAt = '2026-11-22T00:00:00Z';
-  const staleJob = {
-    id: 'scan-tie-1',
-    type: 'scan',
-    status: 'completed',
-    details: '',
-    progress: '100%',
-    created_at: tiedAt,
-  };
-  let newJobStatus = 'running';
-  let artistFetchCount = 0;
-  const fetchImpl = jest.fn(async (url) => {
-    if (url === '/api/library/artists') {
-      artistFetchCount += 1;
-      const list = artistFetchCount === 1 ? [] : [{ id: 'a1', name: 'Tie Artist' }];
-      return new Response(JSON.stringify(list), { status: 200 });
-    }
-    if (url === '/api/library/scan') {
-      return new Response(null, { status: 202 });
-    }
-    if (url === '/api/jobs') {
-      const newJob = {
-        id: 'scan-tie-2',
-        type: 'scan',
-        status: newJobStatus,
-        details: '',
-        progress: '50%',
-        created_at: tiedAt,
-      };
-      const jobs = staleFirst ? [staleJob, newJob] : [newJob, staleJob];
-      return new Response(JSON.stringify(jobs), { status: 200 });
-    }
-    return new Response('[]', { status: 200 });
-  });
-  const view = await renderLibrary(fetchImpl);
-  return {
-    ...view,
-    finishScan: (status) => {
-      newJobStatus = status;
+      newJob.status = status;
     },
     artistFetchCount: () => artistFetchCount,
   };
@@ -169,11 +112,12 @@ describe('Library artist refetch after scan', () => {
     const { container, unmount, finishScan, artistFetchCount } = await renderScanWatch();
 
     expect(artistFetchCount()).toBe(1); // mount fetch
+    expect(scanButton(container).disabled).toBe(false); // the old scan is done
 
     await clickScan(container);
-    // The scan job is still running, and the stale completed job from a
-    // previous scan must not count as its completion.
+    // The new scan is still running: nothing to refetch yet.
     expect(artistFetchCount()).toBe(1);
+    expect(scanButton(container)).toBeUndefined(); // busy label instead of SCAN
 
     finishScan('completed');
     await act(async () => {
@@ -181,6 +125,7 @@ describe('Library artist refetch after scan', () => {
     });
     expect(artistFetchCount()).toBe(2);
     expect(container.textContent).toContain('New Artist');
+    expect(scanButton(container).disabled).toBe(false);
 
     // The watch stops after the terminal state: no further fetches.
     await act(async () => {
@@ -209,42 +154,39 @@ describe('Library artist refetch after scan', () => {
   });
 });
 
-describe('Library scan settled on tied created_at', () => {
+describe('Library scan already running', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
-  for (const staleFirst of [true, false]) {
-    test(`settled decision is the same when the stale job is ${
-      staleFirst ? 'first' : 'last'
-    } in /jobs`, async () => {
-      jest.useFakeTimers();
-      const { container, unmount, finishScan, artistFetchCount } = await renderTieScanWatch({
-        staleFirst,
-      });
-
-      await clickScan(container);
-      // Both jobs share a created_at. The tiebreak must pick the same
-      // job (the still-running one) in both array orders, so the watch
-      // must not settle early on the stale completed job.
-      expect(artistFetchCount()).toBe(1);
-
-      finishScan('completed');
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-      });
-      expect(artistFetchCount()).toBe(2);
-      expect(container.textContent).toContain('Tie Artist');
-
-      // The settled decision is stable: the watch stays stopped.
-      await act(async () => {
-        jest.advanceTimersByTime(4000);
-      });
-      expect(artistFetchCount()).toBe(2);
-      await unmount();
+  test('a scan running on load keeps SCAN busy until it ends', async () => {
+    jest.useFakeTimers();
+    const { container, unmount, finishScan, artistFetchCount } = await renderScanWatch({
+      runningOnLoad: true,
     });
-  }
+    await act(async () => {});
+    // The button shows its busy label instead of SCAN.
+    expect(scanButton(container)).toBeUndefined();
+
+    finishScan('completed');
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(artistFetchCount()).toBe(2);
+    expect(scanButton(container).disabled).toBe(false);
+    await unmount();
+  });
+
+  test('a 409 from the server says a scan is already running', async () => {
+    const fetchImpl = makeFetch({ scanStatus: 409 });
+    const { container, unmount } = await renderLibrary(fetchImpl);
+
+    await clickScan(container);
+
+    expect(container.querySelector('.modal-title').textContent).toBe('Scan already running');
+    await unmount();
+  });
 });
 
 describe('Library scan feedback', () => {

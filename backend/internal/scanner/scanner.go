@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,8 +31,14 @@ type TagWriter interface {
 	WriteFields(path string, fields map[string]interface{}) error
 }
 
+// ErrScanRunning is returned by Scan while another scan is in progress.
+var ErrScanRunning = errors.New("a library scan is already running")
+
 // Scanner indexes media files found under a base directory.
 type Scanner struct {
+	// running is set for the whole of a scan, so a second Scan call is
+	// refused instead of walking the library twice at the same time.
+	running    atomic.Bool
 	lib        *library.Service
 	jobManager *jobs.Manager
 	basePath   string
@@ -192,12 +199,17 @@ func parseFFProbe(data []byte, path, basePath string) (probeInfo, error) {
 // Scan starts a scan job that walks the base directory in the background
 // and indexes every supported media file it finds.
 func (s *Scanner) Scan() error {
+	if !s.running.CompareAndSwap(false, true) {
+		return ErrScanRunning
+	}
 	job, err := s.jobManager.CreateJob(jobs.TypeScan, map[string]string{"path": s.basePath})
 	if err != nil {
+		s.running.Store(false)
 		return err
 	}
 
 	go func() {
+		defer s.running.Store(false)
 		if err := s.jobManager.UpdateJobStatus(job.ID, jobs.StatusRunning, "Scanning...", ""); err != nil {
 			log.Printf("scanner: update scan job %s: %v", job.ID, err)
 		}

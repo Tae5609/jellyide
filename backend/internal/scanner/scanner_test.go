@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
@@ -601,5 +602,40 @@ func TestDetectCoverHealsMissingFile(t *testing.T) {
 	}
 	if album.CoverArt != "/media/Artist/Healed/cover.png" {
 		t.Fatalf("cover = %q, want the stale URL replaced by cover.png", album.CoverArt)
+	}
+}
+
+func TestScanRefusesWhileAnotherScanRuns(t *testing.T) {
+	s, jm, _, _ := newTestScanner(t)
+
+	s.running.Store(true)
+	if err := s.Scan(); !errors.Is(err, ErrScanRunning) {
+		t.Fatalf("Scan during a scan = %v, want ErrScanRunning", err)
+	}
+	page, err := jm.ListJobs(jobs.TypeScan, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 0 {
+		t.Fatalf("a refused scan created %d jobs", page.Total)
+	}
+
+	// Once the running scan ends, a new one starts and frees the guard
+	// when it finishes.
+	s.running.Store(false)
+	if err := s.Scan(); err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	page, err = jm.ListJobs(jobs.TypeScan, 0, 0)
+	if err != nil || page.Total != 1 {
+		t.Fatalf("scan jobs = %v, %v", page, err)
+	}
+	waitForJobStatus(t, jm, page.Jobs[0].ID, jobs.StatusCompleted)
+	deadline := time.Now().Add(5 * time.Second)
+	for s.running.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("scan guard still set after the scan completed")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

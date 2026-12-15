@@ -654,7 +654,10 @@ Starts a background scan (`202 Accepted`): walks `DOWNLOAD_DIR`, probes every `.
 `.mp3`, `.m4a`, `.aac` file with `ffprobe` and indexes it. Progress appears in the job
 list as `N tracks found`.
 
-- Response `202` (empty body). Errors: `500`.
+Only one scan runs at a time. A scan cut off by a server restart is marked `failed`
+("interrupted by a server restart") on the next start.
+
+- Response `202` (empty body). Errors: `409 a library scan is already running` · `500`.
 
 ---
 
@@ -918,19 +921,31 @@ Queues one download per element (FLAC extraction, embedded thumbnail and metadat
 
 ### GET /api/jobs
 
-Lists every job, newest first (download, scan, metadata and yt-dlp-update jobs share one
-table).
+Lists jobs one page at a time, newest first (download, scan, metadata and yt-dlp-update
+jobs share one table).
 
+- Query: `limit` (1–200, default 50; larger values are capped at 200), `offset` (default
+  0), `type` (optional; only jobs of that type, e.g. `scan`).
 - Response `200`:
 
 ```json
-[
-  { "id": "c0ffee…", "type": "download", "status": "completed",
-    "details": "{\"video_id\":\"dQw4…\",…}", "progress": "100%", "error": "",
-    "attempts": 1, "next_retry_at": null,
-    "created_at": "2026-11-22T09:00:00Z", "updated_at": "2026-11-22T09:03:11Z" }
-]
+{
+  "jobs": [
+    { "id": "c0ffee…", "type": "download", "status": "completed",
+      "details": "{\"video_id\":\"dQw4…\",…}", "progress": "100%", "error": "",
+      "attempts": 1, "next_retry_at": null,
+      "created_at": "2026-11-22T09:00:00Z", "updated_at": "2026-11-22T09:03:11Z" }
+  ],
+  "total": 312,
+  "limit": 50,
+  "offset": 0,
+  "failed_downloads": 2
+}
 ```
+
+  `total` counts the jobs that match `type`; `failed_downloads` counts every failed
+  download job (for "Retry all failed"). Errors: `400` for a `limit` below 1 or a negative
+  or non-numeric `offset`.
 
   `type`: `download` | `scan` | `metadata` | `ytdlp_update`. `status`: `queued` |
   `running` | `downloading` | `completed` | `failed`. `details` is the JSON-encoded job
@@ -945,6 +960,11 @@ table).
   `DOWNLOAD_MAX_RETRIES`, default 2, `0` disables it) — permanent failures (HTTP 403/404,
   unavailable, private, members-only or copyrighted videos, and anything unrecognised)
   are never retried.
+
+### GET /api/jobs/{id}
+
+Returns one job in the same shape as a `jobs` entry above. Use it to poll a job you
+started. Errors: `404 job not found`.
 
 ### POST /api/jobs/clear
 

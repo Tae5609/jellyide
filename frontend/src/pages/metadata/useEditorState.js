@@ -290,10 +290,9 @@ const JOB_POLL_TIMEOUT_MS = 5 * 60 * 1000;
 export async function waitForJob(jobId, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
   const deadline = Date.now() + JOB_POLL_TIMEOUT_MS;
   for (;;) {
-    const res = await apiFetch('/jobs');
+    const res = await apiFetch(`/jobs/${encodeURIComponent(jobId)}`);
     if (res.ok) {
-      const jobs = (await res.json()) || [];
-      const job = jobs.find((j) => j.id === jobId);
+      const job = await res.json();
       if (job) {
         if (job.status === 'completed') return job;
         if (job.status === 'failed') throw new Error(job.error || 'Job failed');

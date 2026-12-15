@@ -237,6 +237,9 @@ func migrate(db *sqlx.DB) error {
 		`CREATE INDEX IF NOT EXISTS idx_sync_conflicts_track ON sync_conflicts(track_id, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_sync_conflicts_status ON sync_conflicts(status)`,
 		`CREATE INDEX IF NOT EXISTS idx_sync_trash_created ON sync_trash(created_at)`,
+		// The Jobs page pages through jobs newest first, optionally by type.
+		`CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_type_created ON jobs(type, created_at)`,
 	}
 
 	for _, stmt := range statements {
