@@ -157,10 +157,12 @@ locking and WAL shared memory are unreliable over NFS/SMB):
 - **Music.** The compose files mount the host music path read/write at
   `/mnt/media/music`. The server scans it, renames/moves files, and
   writes tag changes in place.
-- **Data.** The compose files mount the named volume `jellyide-data` at
-  `/data`; set `DATA_DIR_HOST` in `.env` to use a host directory on a
-  local disk instead. Without any mount the image's anonymous volume is
-  used and the server logs a warning.
+- **Data.** The compose files mount the Docker-managed named volume
+  `jellyide-data` at `/data` (Docker names it `jellyide_jellyide-data`,
+  after the compose project), so it stays on the Docker host's local disk
+  with nothing to configure (`docker volume inspect jellyide_jellyide-data`
+  shows where). Without any mount the image's anonymous volume is used and the
+  server logs a warning.
 - **Upgrading from a version that kept the database in the music dir.**
   On the first start the server copies `<DOWNLOAD_DIR>/jellyide.db` into
   `DATA_DIR` with `VACUUM INTO` (consistent even with a WAL) and renames
@@ -248,7 +250,7 @@ server {
    container when the image or configuration changed.
 3. Schema migrations run automatically on startup — they are additive and
    guarded, and an existing database is never downgraded.
-4. Verify: `curl -fsS https://music.example.com/api/info` and log in once.
+4. Verify: `curl -fsS https://music.example.com/` and log in once.
 
 Because all state is in the music volume, no data moves on upgrade.
 
@@ -262,11 +264,9 @@ sessions and job history are only in the database — back up both.
 backup API, which is consistent even with a running server):
 
 ```sh
-# In the data dir (stop the app first for a fully static copy):
-docker run --rm -v jellyide-data:/data -v "$PWD/backup:/backup" alpine \
+# The database is in the jellyide_jellyide-data volume:
+docker run --rm -v jellyide_jellyide-data:/data -v "$PWD/backup:/backup" alpine \
   sh -c 'apk add -q sqlite && sqlite3 /data/jellyide.db ".backup /backup/$(date +%F).db"'
-# Or, with DATA_DIR_HOST on the host:
-sqlite3 jellyide.db ".backup backup/$(date +%F).db"
 # Copy the music files as usual:
 rsync -a /mnt/media/music/ backup/music/
 ```

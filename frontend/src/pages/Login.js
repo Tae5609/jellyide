@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { useAuth } from '../auth/AuthContext';
 import { safeRedirectFrom } from '../auth/redirect';
 import Logo from '../components/Logo';
+import { Icon } from '../components/ui';
 
 export default function Login() {
   const { user, providers, login } = useAuth();
@@ -70,6 +71,7 @@ export default function Login() {
 
         {banner && (
           <div className="login-error" role="alert">
+            <Icon name="alert" />
             {banner}
           </div>
         )}
@@ -107,7 +109,7 @@ export default function Login() {
               />
             </div>
             <button type="submit" className="btn-primary login-submit" disabled={submitting}>
-              {submitting && <span className="spinner" aria-hidden="true" />}
+              {submitting ? <span className="spinner" aria-hidden="true" /> : <Icon name="login" />}
               {submitting ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
@@ -122,6 +124,7 @@ export default function Login() {
             )}
             {ssoButtons.map((sso) => (
               <a key={sso.key} className="btn-secondary sso-btn" href={sso.href}>
+                <Icon name="shield" />
                 Continue with {sso.name}
               </a>
             ))}
@@ -135,6 +138,7 @@ export default function Login() {
         {providers.registration !== 'admin_only' && (
           <div className="login-register">
             <Link to="/register" className="login-register-link">
+              <Icon name="userPlus" />
               Create account
             </Link>
           </div>

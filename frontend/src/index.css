@@ -40,6 +40,34 @@
   box-sizing: border-box;
 }
 
+/* Dark scrollbars everywhere. Without this the browser draws its default
+   light track under scrollable areas such as the metadata grid. */
+:root {
+  color-scheme: dark;
+  scrollbar-color: var(--border-light) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-light);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-control);
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -1026,6 +1054,10 @@ textarea:focus {
 }
 
 .sso-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   color: var(--text-main);
   text-decoration: none;
@@ -1043,6 +1075,13 @@ textarea:focus {
   padding: 10px 14px;
   font-size: 14px;
   margin-bottom: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.login-error .icon {
+  margin-top: 2px;
 }
 
 .login-hint {
@@ -1058,6 +1097,9 @@ textarea:focus {
 }
 
 .login-register-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
 }
 

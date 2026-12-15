@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
 import Logo from '../components/Logo';
+import { Icon } from '../components/ui';
 
 // Same client-side rules as the backend: 3-32 chars from
 // [a-zA-Z0-9._-] for the username, 8+ chars for the password. The server
@@ -112,6 +113,7 @@ export default function Register() {
 
         {error && (
           <div className="login-error" role="alert">
+            <Icon name="alert" />
             {error}
           </div>
         )}
@@ -120,6 +122,7 @@ export default function Register() {
           <div className="register-awaiting">
             <p className="login-hint">Your account is awaiting admin approval.</p>
             <Link to="/login" className="login-register-link">
+              <Icon name="chevronLeft" />
               Back to login
             </Link>
           </div>
@@ -171,7 +174,11 @@ export default function Register() {
               />
             </div>
             <button type="submit" className="btn-primary login-submit" disabled={submitting}>
-              {submitting && <span className="spinner" aria-hidden="true" />}
+              {submitting ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <Icon name="userPlus" />
+              )}
               {submitting ? 'Creating account…' : 'Create account'}
             </button>
           </form>
@@ -179,6 +186,7 @@ export default function Register() {
 
         <div className="login-register">
           <Link to="/login" className="login-register-link">
+            <Icon name="chevronLeft" />
             Back to login
           </Link>
         </div>

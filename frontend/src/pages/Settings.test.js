@@ -165,6 +165,17 @@ describe('Settings concurrent limit slider', () => {
     await unmount();
   });
 
+  test('Save Configuration is disabled until a setting changes', async () => {
+    const { container, unmount } = await renderSettings();
+    expect(saveButton(container).disabled).toBe(true);
+    const slider = limitSlider(container);
+    pressKey(slider, 'ArrowRight');
+    expect(saveButton(container).disabled).toBe(false);
+    pressKey(slider, 'ArrowLeft');
+    expect(saveButton(container).disabled).toBe(true);
+    await unmount();
+  });
+
   test('a valid limit is saved as a number', async () => {
     const { fetchImpl, container, unmount } = await renderSettings();
 
