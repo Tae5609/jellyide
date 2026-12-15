@@ -174,7 +174,9 @@ textarea:focus {
 .app-logo {
   display: block;
   flex-shrink: 0;
+  object-fit: contain;
   border: none;
+  border-radius: 0;
   background: none;
 }
 
