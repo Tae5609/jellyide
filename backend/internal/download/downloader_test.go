@@ -99,6 +99,7 @@ func TestBuildArgs(t *testing.T) {
 				"--extract-audio",
 				"--audio-format", "flac",
 				"--embed-thumbnail",
+				"--convert-thumbnails", "jpg",
 				"--embed-metadata",
 				"--parse-metadata", "title:%(artist)s",
 				"--replace-in-metadata", "artist", "^.*$", "Artist",
@@ -123,6 +124,7 @@ func TestBuildArgs(t *testing.T) {
 				"--extract-audio",
 				"--audio-format", "flac",
 				"--embed-thumbnail",
+				"--convert-thumbnails", "jpg",
 				"--embed-metadata",
 				"--parse-metadata", "title:%(artist)s",
 				"--replace-in-metadata", "artist", "^.*$", "A",
@@ -144,6 +146,22 @@ func TestBuildArgs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEscapeTemplateAndReplacement(t *testing.T) {
+	if got := escapeTemplate("/music/A/100% Hits"); got != "/music/A/100%% Hits" {
+		t.Fatalf("escapeTemplate = %q", got)
+	}
+	got := buildArgs(Details{VideoID: "x", Artist: `AC\DC`, Album: "B"}, "/m/x.%(ext)s", "")
+	for i, a := range got {
+		if a == "artist" && got[i-1] == "--replace-in-metadata" {
+			if got[i+2] != `AC\\DC` {
+				t.Fatalf("artist replacement = %q, want the backslash escaped", got[i+2])
+			}
+			return
+		}
+	}
+	t.Fatal("artist replacement not found")
 }
 
 func TestBuildArgsUserValuesStayOptionValues(t *testing.T) {
