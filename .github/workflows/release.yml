@@ -1,15 +1,17 @@
 name: Release
 
 on:
-  # Pushing a version tag builds and publishes the Docker image. The tag
-  # must point at main (tags are cut from main after a green CI run).
+  # Pushing a version tag builds and publishes the Docker image and the
+  # update bundles. The tag must point at main (tags are cut from main
+  # after a green CI run).
   push:
     tags: ["v*"]
 
-# The token pushes to the GHCR package that shares this repository's name;
-# contents:read is for checkout.
+# contents:write creates the GitHub release that carries the update
+# bundles; packages:write pushes to the GHCR package that shares this
+# repository's name.
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
@@ -37,6 +39,63 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: |
+            VERSION=${{ github.ref_name }}
           tags: |
             ghcr.io/tae5609/jellyide:${{ github.ref_name }}
             ghcr.io/tae5609/jellyide:latest
+
+  # Update bundles for the in-app updater (Settings → JellyIDE): one
+  # tarball per architecture with the server binary, the frontend build
+  # and the tag helper, plus checksums.txt. The updater verifies the
+  # sha256 and runs "server version" before switching over.
+  bundles:
+    name: Build update bundles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build bundles
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            stage="$(mktemp -d)"
+            (cd backend && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
+              go build -ldflags "-s -w -X main.version=${TAG}" -o "$stage/server" .)
+            cp backend/update_metadata.py "$stage/"
+            mkdir -p "$stage/frontend"
+            cp -r frontend/build "$stage/frontend/build"
+            tar -C "$stage" -czf "dist/jellyide_${TAG}_linux_${arch}.tar.gz" .
+          done
+          (cd dist && sha256sum *.tar.gz > checksums.txt)
+          ls -l dist
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes --verify-tag
+          fi
