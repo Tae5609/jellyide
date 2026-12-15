@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 
 	"yt-scraper/internal/db"
 )
@@ -153,6 +154,82 @@ func (m *Manager) GetJob(id string) (*Job, error) {
 	query := `SELECT id, type, status, details, COALESCE(progress, '') as progress, COALESCE(error, '') as error, COALESCE(attempts, 0) as attempts, next_retry_at, created_at, updated_at FROM jobs WHERE id = ?`
 	err := m.db.Get(&job, query, id)
 	return &job, err
+}
+
+const jobColumns = `id, type, status, details, COALESCE(progress, '') as progress, COALESCE(error, '') as error, COALESCE(attempts, 0) as attempts, next_retry_at, created_at, updated_at`
+
+// Page limits for ListJobs.
+const (
+	DefaultPageSize = 50
+	MaxPageSize     = 200
+)
+
+// JobPage is one page of jobs, newest first, plus the total number of
+// jobs that match the filter.
+type JobPage struct {
+	Jobs   []*Job `json:"jobs"`
+	Total  int    `json:"total"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+	// FailedDownloads counts every failed download job, on any page, so
+	// "Retry all failed" can be offered wherever the failures are.
+	FailedDownloads int `json:"failed_downloads"`
+}
+
+// ListJobs returns one page of jobs, newest first. jobType "" matches every
+// type. A limit outside 1..MaxPageSize becomes DefaultPageSize or
+// MaxPageSize, and a negative offset becomes 0.
+func (m *Manager) ListJobs(jobType JobType, limit, offset int) (*JobPage, error) {
+	if limit <= 0 {
+		limit = DefaultPageSize
+	}
+	if limit > MaxPageSize {
+		limit = MaxPageSize
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where, args := "", []interface{}{}
+	if jobType != "" {
+		where, args = " WHERE type = ?", append(args, jobType)
+	}
+	page := &JobPage{Jobs: []*Job{}, Limit: limit, Offset: offset}
+	if err := m.db.Get(&page.Total, "SELECT COUNT(*) FROM jobs"+where, args...); err != nil {
+		return nil, err
+	}
+	if err := m.db.Get(&page.FailedDownloads, "SELECT COUNT(*) FROM jobs WHERE type = ? AND status = ?", TypeDownload, StatusFailed); err != nil {
+		return nil, err
+	}
+	query := "SELECT " + jobColumns + " FROM jobs" + where + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?"
+	if err := m.db.Select(&page.Jobs, query, append(args, limit, offset)...); err != nil {
+		return nil, err
+	}
+	return page, nil
+}
+
+// GetJobsByStatus returns the jobs of one type in any of the given
+// statuses, oldest first.
+func (m *Manager) GetJobsByStatus(jobType JobType, statuses ...JobStatus) ([]*Job, error) {
+	if len(statuses) == 0 {
+		return nil, nil
+	}
+	query, args, err := sqlx.In("SELECT "+jobColumns+" FROM jobs WHERE type = ? AND status IN (?) ORDER BY created_at", jobType, statuses)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Job
+	err = m.db.Select(&out, m.db.Rebind(query), args...)
+	return out, err
+}
+
+// FailInterrupted marks jobs of one type that were still queued or running
+// when the server stopped as failed. Used at startup for job types that
+// are not resumed (a scan is not, so it would otherwise read "running"
+// forever).
+func (m *Manager) FailInterrupted(jobType JobType) error {
+	_, err := m.db.Exec(`UPDATE jobs SET status = ?, error = ?, updated_at = CURRENT_TIMESTAMP WHERE type = ? AND status IN (?, ?)`,
+		StatusFailed, "interrupted by a server restart", jobType, StatusQueued, StatusRunning)
+	return err
 }
 
 // GetAllJobs returns all jobs, newest first.

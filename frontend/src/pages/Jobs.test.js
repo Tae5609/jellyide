@@ -24,14 +24,23 @@ function makeJob(overrides = {}) {
   };
 }
 
+// isJobList matches the paged job list request (GET /api/jobs?limit=…).
+const isJobList = (url) => url.startsWith('/api/jobs?');
+
+// pageBody wraps a job list the way GET /api/jobs returns it.
+function pageBody(list, total = list.length) {
+  const failed = list.filter((j) => j.type === 'download' && j.status === 'failed').length;
+  return JSON.stringify({ jobs: list, total, failed_downloads: failed });
+}
+
 // jobsFetch builds a fetch mock for the jobs endpoints. jobs may be a list
 // or a function of the current call count, so tests can observe refetches
 // and mutate state between them.
 function jobsFetch(jobs, { retryStatus = 200, retryBody, retryAllStatus = 200 } = {}) {
   const impl = jest.fn(async (url) => {
-    if (url === '/api/jobs') {
+    if (isJobList(url)) {
       const list = typeof jobs === 'function' ? jobs() : jobs;
-      return new Response(JSON.stringify(list), { status: 200 });
+      return new Response(pageBody(list), { status: 200 });
     }
     if (url.startsWith('/api/jobs/') && url.endsWith('/retry')) {
       const body = retryBody || { id: url.split('/')[3], status: 'queued' };
@@ -44,7 +53,7 @@ function jobsFetch(jobs, { retryStatus = 200, retryBody, retryAllStatus = 200 } 
     }
     return new Response(null, { status: 404 });
   });
-  const jobListCalls = () => impl.mock.calls.filter((c) => c[0] === '/api/jobs').length;
+  const jobListCalls = () => impl.mock.calls.filter((c) => isJobList(c[0])).length;
   const callsWith = (url, method = 'GET') =>
     impl.mock.calls.filter((c) => c[0] === url && (c[1] || {}).method === method);
   return { impl, jobListCalls, callsWith };
@@ -102,9 +111,9 @@ describe('Jobs retry', () => {
       resolveRetry = r;
     });
     const impl = jest.fn(async (url, opts = {}) => {
-      if (url === '/api/jobs') {
+      if (isJobList(url)) {
         jobListCalls += 1;
-        return new Response(JSON.stringify([failed]), { status: 200 });
+        return new Response(pageBody([failed]), { status: 200 });
       }
       if (url === '/api/jobs/dl-1/retry' && (opts || {}).method === 'POST') {
         retryCalls += 1;
@@ -281,6 +290,48 @@ describe('Jobs retry', () => {
     expect(container.querySelector('.retry-scheduled')).toBeNull();
     expect(container.textContent).not.toContain('retrying in');
     expect(container.textContent).not.toContain('null');
+    await unmount();
+  });
+
+  test('pages through jobs with Older and Newer', async () => {
+    const all = Array.from({ length: 30 }, (_, i) =>
+      makeJob({ id: `job-${i}`, details: JSON.stringify({ title: `Song ${i}` }) }),
+    );
+    const impl = jest.fn(async (url) => {
+      if (isJobList(url)) {
+        const params = new URLSearchParams(url.split('?')[1]);
+        const limit = Number(params.get('limit'));
+        const offset = Number(params.get('offset'));
+        return new Response(pageBody(all.slice(offset, offset + limit), all.length), {
+          status: 200,
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+    const { container, unmount } = await renderJobs(impl);
+    const button = (label) =>
+      Array.from(container.querySelectorAll('.pager button')).find((b) =>
+        b.textContent.includes(label),
+      );
+
+    expect(container.textContent).toContain('1–25 of 30');
+    expect(container.textContent).toContain('Song 0');
+    expect(button('Newer').disabled).toBe(true);
+
+    await act(async () => {
+      button('Older').click();
+    });
+    expect(impl.mock.calls.some((c) => c[0] === '/api/jobs?limit=25&offset=25')).toBe(true);
+    expect(container.textContent).toContain('26–30 of 30');
+    expect(container.textContent).toContain('Song 29');
+    expect(container.textContent).not.toContain('Song 0 ');
+    expect(button('Older').disabled).toBe(true);
+    await unmount();
+  });
+
+  test('no pager when every job fits on one page', async () => {
+    const { container, unmount } = await renderJobs(jobsFetch([makeJob()]).impl);
+    expect(container.querySelector('.pager')).toBeNull();
     await unmount();
   });
 });

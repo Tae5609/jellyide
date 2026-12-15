@@ -374,7 +374,7 @@ function mockT16Api(opts = {}) {
       return responder(patchCalls.length);
     }
     if (url.startsWith('/api/jobs')) {
-      return jsonResponse([{ id: 'j1', status: 'completed', details: opts.jobDetails || '{}' }]);
+      return jsonResponse({ id: 'j1', status: 'completed', details: opts.jobDetails || '{}' });
     }
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
   });

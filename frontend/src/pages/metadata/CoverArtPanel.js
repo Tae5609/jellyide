@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../api';
 import { errorFromResponse, waitForJob } from './useEditorState';
+import { Icon } from '../../components/ui';
 
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
@@ -147,6 +148,7 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
           onClick={() => fileRef.current && fileRef.current.click()}
           disabled={busy !== null}
         >
+          <Icon name="upload" size={14} />
           {busy === 'upload' ? 'Uploading…' : 'Upload image'}
         </button>
         <button
@@ -155,6 +157,7 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
           onClick={extract}
           disabled={busy !== null}
         >
+          <Icon name="music" size={14} />
           {busy === 'extract' ? 'Extracting…' : 'Extract from files'}
         </button>
         <button
@@ -168,6 +171,7 @@ export default function CoverArtPanel({ albumId, coverKey, lookupCoverUrl, onDon
               : 'Apply a release in the MusicBrainz lookup with "Set cover art from release" checked first'
           }
         >
+          <Icon name="search" size={14} />
           {busy === 'url' ? 'Downloading…' : 'Use from lookup'}
         </button>
       </div>

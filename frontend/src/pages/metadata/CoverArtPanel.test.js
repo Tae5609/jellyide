@@ -27,8 +27,8 @@ function mockCoverUploadApi() {
     if (url === '/api/library/albums/a1/cover' && init.method === 'POST') {
       return jsonResponse({ job_id: 'j1' });
     }
-    if (url === '/api/jobs') {
-      return jsonResponse([{ id: 'j1', status: 'completed' }]);
+    if (url === '/api/jobs/j1') {
+      return jsonResponse({ id: 'j1', status: 'completed' });
     }
     return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
   });
