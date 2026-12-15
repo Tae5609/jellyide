@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
 import Logo from '../components/Logo';
+import { Icon } from '../components/ui';
 
 export default function Setup() {
   const { providers, refresh } = useAuth();
@@ -67,6 +68,7 @@ export default function Setup() {
 
         {error && (
           <div className="login-error" role="alert">
+            <Icon name="alert" />
             {error}
           </div>
         )}
@@ -133,7 +135,7 @@ export default function Setup() {
             />
           </div>
           <button type="submit" className="btn-primary login-submit" disabled={submitting}>
-            {submitting && <span className="spinner" aria-hidden="true" />}
+            {submitting ? <span className="spinner" aria-hidden="true" /> : <Icon name="check" />}
             {submitting ? 'Setting up…' : 'Complete setup'}
           </button>
         </form>

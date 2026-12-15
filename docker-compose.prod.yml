@@ -12,10 +12,11 @@ services:
     volumes:
       - ${MUSIC_DIR:-/mnt/media/music}:/mnt/media/music
       # App state: the SQLite database, the managed yt-dlp binary, the
-      # SAML SP cert/key and installed JellyIDE updates. Keep this on a
-      # local disk — SQLite is unreliable on NFS/SMB shares. A database
-      # left in the music dir by older versions is moved here on start.
-      - ${DATA_DIR_HOST:-jellyide-data}:/data
+      # SAML SP cert/key and installed JellyIDE updates. Docker manages
+      # this volume on the local disk (SQLite is unreliable on NFS/SMB).
+      # A database left in the music dir by older versions is moved here
+      # on start.
+      - jellyide-data:/data
     environment:
       - DOWNLOAD_DIR=/mnt/media/music
       - DATA_DIR=/data
@@ -58,7 +59,7 @@ services:
       - SAML_AUTO_CREATE=${SAML_AUTO_CREATE:-true}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/info"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3

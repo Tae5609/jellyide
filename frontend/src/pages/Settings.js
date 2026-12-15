@@ -79,14 +79,19 @@ function DownloadsCard({ isAdmin }) {
   const { showAlert } = useModal();
   const [limit, setLimit] = useState(2);
   const [proxy, setProxy] = useState('');
+  // The values last loaded from or saved to the server: Save stays
+  // disabled until the form differs from them.
+  const [saved, setSaved] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     apiFetch('/config')
       .then((r) => r.json())
       .then((data) => {
-        setLimit(data.concurrent_limit || 2);
-        setProxy(data.proxy || '');
+        const loaded = { limit: data.concurrent_limit || 2, proxy: data.proxy || '' };
+        setLimit(loaded.limit);
+        setProxy(loaded.proxy);
+        setSaved(loaded);
       })
       .catch(() => {});
   }, []);
@@ -99,6 +104,7 @@ function DownloadsCard({ isAdmin }) {
         body: JSON.stringify({ concurrent_limit: limit, proxy }),
       });
       if (res.ok) {
+        setSaved({ limit, proxy });
         showAlert('Settings Saved', 'Your configuration has been updated successfully.');
       } else {
         showAlert('Error', await readError(res, 'Failed to save the configuration.'));
@@ -108,6 +114,8 @@ function DownloadsCard({ isAdmin }) {
     }
     setSaving(false);
   };
+
+  const dirty = saved !== null && (limit !== saved.limit || proxy !== saved.proxy);
 
   return (
     <div className="card settings-card" data-testid="downloads-card">
@@ -152,7 +160,7 @@ function DownloadsCard({ isAdmin }) {
       </div>
 
       {isAdmin ? (
-        <button className="btn-primary settings-save" onClick={save} disabled={saving}>
+        <button className="btn-primary settings-save" onClick={save} disabled={saving || !dirty}>
           <Icon name="save" />
           {saving ? 'Saving...' : 'Save Configuration'}
         </button>
@@ -190,6 +198,7 @@ const SYNC_POLICIES = [
 // (GET/PUT /admin/settings/sync).
 function SyncPolicyCard() {
   const [policy, setPolicy] = useState(null);
+  const [savedPolicy, setSavedPolicy] = useState(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -197,7 +206,10 @@ function SyncPolicyCard() {
     apiFetch('/admin/settings/sync')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && data.policy) setPolicy(data.policy);
+        if (data && data.policy) {
+          setPolicy(data.policy);
+          setSavedPolicy(data.policy);
+        }
       })
       .catch(() => {
         // A failed load leaves the card empty rather than broken.
@@ -213,6 +225,7 @@ function SyncPolicyCard() {
         body: JSON.stringify({ policy }),
       });
       if (res.ok) {
+        setSavedPolicy(policy);
         setMsg({ type: 'success', text: 'Sync policy updated.' });
       } else {
         setMsg({ type: 'error', text: await readError(res, 'Failed to update the sync policy.') });
@@ -240,7 +253,11 @@ function SyncPolicyCard() {
             onChange={setPolicy}
             options={SYNC_POLICIES}
           />
-          <button className="btn-primary settings-save" onClick={save} disabled={saving}>
+          <button
+            className="btn-primary settings-save"
+            onClick={save}
+            disabled={saving || policy === savedPolicy}
+          >
             <Icon name="save" />
             {saving ? 'Saving...' : 'Save Sync Policy'}
           </button>
@@ -273,6 +290,7 @@ const REGISTRATION_MODES = [
 
 function RegistrationCard() {
   const [mode, setMode] = useState(null);
+  const [savedMode, setSavedMode] = useState(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -280,7 +298,10 @@ function RegistrationCard() {
     apiFetch('/admin/settings')
       .then((r) => r.json())
       .then((data) => {
-        if (data && data.registration_mode) setMode(data.registration_mode);
+        if (data && data.registration_mode) {
+          setMode(data.registration_mode);
+          setSavedMode(data.registration_mode);
+        }
       })
       .catch(() => {
         // A failed load leaves the card empty rather than broken.
@@ -296,6 +317,7 @@ function RegistrationCard() {
         body: JSON.stringify({ registration_mode: mode }),
       });
       if (res.ok) {
+        setSavedMode(mode);
         setMsg({ type: 'success', text: 'Registration mode updated.' });
       } else {
         setMsg({
@@ -322,7 +344,11 @@ function RegistrationCard() {
             onChange={setMode}
             options={REGISTRATION_MODES}
           />
-          <button className="btn-primary settings-save" onClick={save} disabled={saving}>
+          <button
+            className="btn-primary settings-save"
+            onClick={save}
+            disabled={saving || mode === savedMode}
+          >
             <Icon name="save" />
             {saving ? 'Saving...' : 'Save Registration Mode'}
           </button>
@@ -422,7 +448,11 @@ function ChangePasswordCard() {
             onChange={(e) => setConfirm(e.target.value)}
           />
         </div>
-        <button className="btn-primary settings-save" type="submit" disabled={saving}>
+        <button
+          className="btn-primary settings-save"
+          type="submit"
+          disabled={saving || !current || !next || !confirm}
+        >
           <Icon name="key" />
           {saving ? 'Saving...' : 'Change Password'}
         </button>
@@ -839,6 +869,13 @@ function YtDlpCard() {
     setRollingBack(false);
   };
 
+  // Save stays disabled until the form differs from the server's settings.
+  const settingsDirty =
+    !!data &&
+    (autoUpdate !== (data.auto_update ?? true) ||
+      Number(intervalHours) !== (data.interval_hours ?? 24) ||
+      channel !== (data.channel || 'stable'));
+
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     setMsg(null);
@@ -1007,7 +1044,7 @@ function YtDlpCard() {
       <button
         className="btn-primary settings-save"
         onClick={handleSaveSettings}
-        disabled={savingSettings}
+        disabled={savingSettings || !settingsDirty}
       >
         <Icon name="save" />
         {savingSettings ? 'Saving...' : 'Save Settings'}

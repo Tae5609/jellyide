@@ -37,11 +37,6 @@ async function fill(user, current, next, confirm) {
 describe('Settings change-password validation', () => {
   test.each([
     [
-      'missing current password',
-      ['', 'longenough1', 'longenough1'],
-      'Enter your current password.',
-    ],
-    [
       'short new password',
       ['old', 'short', 'short'],
       'New password must be at least 8 characters.',
@@ -56,6 +51,18 @@ describe('Settings change-password validation', () => {
     await fill(userEvent.setup(), ...args);
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(callsTo(api, 'POST', '/api/auth/password')).toHaveLength(0);
+  });
+
+  test('Change Password stays disabled until every field is filled', async () => {
+    setup();
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Change Password' });
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText('New password'), 'longenough1');
+    await user.type(screen.getByLabelText('Confirm new password'), 'longenough1');
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText('Current password'), 'old');
+    expect(button).toBeEnabled();
   });
 
   test('a valid change posts both passwords and confirms', async () => {
