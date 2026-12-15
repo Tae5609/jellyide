@@ -10,11 +10,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
+	"yt-scraper/internal/coverart"
 	"yt-scraper/internal/jobs"
 )
 
@@ -90,22 +90,6 @@ func readCoverBody(r io.Reader) ([]byte, error) {
 		return nil, errCoverTooLarge
 	}
 	return data, nil
-}
-
-// reencodeToJPEG re-encodes raw image bytes (typically WebP from embedded
-// thumbnails) to JPEG using ffmpeg, as the scanner's extractEmbeddedCover does.
-func reencodeToJPEG(data []byte) ([]byte, error) {
-	cmd := exec.Command("ffmpeg", "-v", "error", "-i", "pipe:0",
-		"-frames:v", "1", "-c:v", "mjpeg", "-q:v", "2", "-f", "image2pipe", "-")
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 || len(out) > MaxCoverBytes || http.DetectContentType(out) != "image/jpeg" {
-		return nil, fmt.Errorf("unexpected re-encode output (%d bytes)", len(out))
-	}
-	return out, nil
 }
 
 // UploadCover validates and stores an uploaded cover for the album, then
@@ -190,9 +174,9 @@ func (s *Service) ExtractCoverArt(albumID string) (string, error) {
 			// Not a storable image type: try the next track.
 			//
 			// Embedded thumbnails (e.g. YouTube art from --embed-thumbnail)
-			// are often WebP, which the tag helper cannot store; re-encode
-			// it to JPEG before giving up on the track.
-			reencoded, rerr := reencodeToJPEG(data)
+			// are often WebP, which the library does not store; re-encode
+			// it to PNG before giving up on the track.
+			reencoded, _, rerr := coverart.Normalize(data)
 			if rerr != nil {
 				log.Printf("metadata: embedded cover of %s is %s and re-encode failed: %v", track.Path, http.DetectContentType(data), rerr)
 				lastErr = rerr
