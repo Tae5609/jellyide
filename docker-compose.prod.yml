@@ -11,13 +11,14 @@ services:
       - "${PORT:-8080}:8080"
     volumes:
       - ${MUSIC_DIR:-/mnt/media/music}:/mnt/media/music
-      # SAML SP cert/key (SAML_ENABLED=true): defaults to
-      # /mnt/media/music/saml/ inside the music volume above, so they
-      # persist. If you move SAML_SP_CERT / SAML_SP_KEY to another path,
-      # mount that path as a persistent volume as well — a lost key
-      # breaks the IdP's trust of this SP.
+      # App state: the SQLite database, the managed yt-dlp binary, the
+      # SAML SP cert/key and installed JellyIDE updates. Keep this on a
+      # local disk — SQLite is unreliable on NFS/SMB shares. A database
+      # left in the music dir by older versions is moved here on start.
+      - ${DATA_DIR_HOST:-jellyide-data}:/data
     environment:
       - DOWNLOAD_DIR=/mnt/media/music
+      - DATA_DIR=/data
       - CONCURRENT_DOWNLOAD=${CONCURRENT_DOWNLOAD:-2}
       - YTDLP_INFO_TIMEOUT=${YTDLP_INFO_TIMEOUT:-120}
       - PORT=8080
@@ -62,3 +63,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+volumes:
+  jellyide-data:

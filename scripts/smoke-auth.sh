@@ -97,7 +97,8 @@ echo "==> starting server (port ${PORT}, data dir: ${DATA_DIR})"
 # able to switch on OIDC/SAML or change the registration mode.
 env -i \
   PATH="$PATH" \
-  DOWNLOAD_DIR="$DATA_DIR" \
+  DOWNLOAD_DIR="$DATA_DIR/music" \
+  DATA_DIR="$DATA_DIR/state" \
   ADMIN_PASSWORD=smoke-pass-123 \
   PORT="$PORT" \
   AUTH_ENABLED=true \

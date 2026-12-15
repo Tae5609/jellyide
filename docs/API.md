@@ -407,7 +407,7 @@ and `PUT /settings`):
 ```json
 {
   "version": "2025.11.21",
-  "path": "/mnt/media/music/.jellyide/bin/yt-dlp",
+  "path": "/data/bin/yt-dlp",
   "managed": true,
   "channel": "stable",
   "latest_version": "2025.12.01",

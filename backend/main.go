@@ -54,12 +54,14 @@ func main() {
 		os.Exit(runAdmin(os.Args[2:], os.Stdin, os.Stdout))
 	}
 
-	// Initialize config
-	downloadDir := getEnv("DOWNLOAD_DIR", "/mnt/media/music")
-	dbPath := filepath.Join(downloadDir, "jellyide.db")
-	if err := os.MkdirAll(downloadDir, 0o755); err != nil { //nolint:gosec // G301 - shared media library dir, world-readable on purpose
-		log.Fatal("Failed to create download dir: ", err)
+	// Initialize config. The database and other app state live in
+	// DATA_DIR, outside the (often network-mounted) music dir; state left
+	// there by older versions is moved over once.
+	paths, err := resolvePaths()
+	if err != nil {
+		log.Fatal("Failed to prepare storage: ", err)
 	}
+	downloadDir, dataDir, dbPath := paths.Music, paths.Data, paths.DB
 
 	// Initialize DB
 	database, err := db.NewDB(dbPath)
@@ -91,7 +93,7 @@ func main() {
 	// SAML 2.0 service provider (optional). Built before route registration
 	// so its endpoints can be mounted below; a misconfigured SP is a fatal
 	// error rather than a half-armed login page.
-	samlCfg := auth.LoadSAMLConfig(downloadDir)
+	samlCfg := auth.LoadSAMLConfig(dataDir)
 	if samlCfg.Enabled {
 		if err := authSvc.EnableSAML(context.Background(), samlCfg); err != nil {
 			if cerr := database.Close(); cerr != nil {
@@ -113,7 +115,7 @@ func main() {
 	// Managed yt-dlp binary (T15). The downloader resolves the binary
 	// path through the manager on every job, so an update takes effect
 	// without a restart. YTDLP_MANAGED=false keeps the system yt-dlp.
-	ytdlpMgr := ytdlp.NewManager(database, jobManager, filepath.Join(downloadDir, ".jellyide", "bin"),
+	ytdlpMgr := ytdlp.NewManager(database, jobManager, filepath.Join(dataDir, "bin"),
 		ytdlp.ParseManagedEnv(os.Getenv("YTDLP_MANAGED")))
 	downloader.SetYtDlpResolver(ytdlpMgr)
 	ytdlpMgr.SetGate(downloader)
@@ -168,6 +170,7 @@ func main() {
 
 	port := getEnv("PORT", "8080")
 	log.Printf("JellyIDE Server starting on :%s", port)
+	log.Printf("Data Dir: %s", dataDir)
 	log.Printf("DB Path: %s", dbPath)
 	log.Printf("Media Dir: %s", downloadDir)
 
