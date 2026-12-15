@@ -93,7 +93,7 @@ Open http://localhost:8080/setup and enter this setup token:
 ### Admin CLI bootstrap and recovery
 
 The `admin` subcommand built into the server binary operates directly on
-the database (`DOWNLOAD_DIR/jellyide.db`) and works while the server is
+the database (`DATA_DIR/jellyide.db`) and works while the server is
 running. Besides recovery it can also do the bootstrap without the web
 wizard:
 
@@ -351,7 +351,7 @@ Example with `PUBLIC_URL=https://music.example.com`:
   server generates a self-signed pair on startup: RSA 2048, CN
   `JellyIDE SP`, valid 10 years, written to `SAML_SP_CERT` (mode 0644)
   and `SAML_SP_KEY` (mode 0600), parent dir mode 0700.
-- Default location is `<DOWNLOAD_DIR>/saml/` — inside the music volume,
+- Default location is `<DATA_DIR>/saml/` — inside the data volume,
   so it persists across upgrades. See the persistent-volume note in
   [DEPLOYMENT.md](./DEPLOYMENT.md#volumes-and-data-layout).
 - **Keep the key.** The IdP stores the SP certificate to validate

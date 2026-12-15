@@ -407,7 +407,7 @@ and `PUT /settings`):
 ```json
 {
   "version": "2025.11.21",
-  "path": "/mnt/media/music/.jellyide/bin/yt-dlp",
+  "path": "/data/bin/yt-dlp",
   "managed": true,
   "channel": "stable",
   "latest_version": "2025.12.01",
@@ -470,6 +470,67 @@ Partial update of the updater options; absent members keep their value.
 - Errors: `400` invalid json / value out of range · `500`.
 
 ---
+
+### JellyIDE updater
+
+Admin-only. Updates JellyIDE itself from the latest GitHub release of
+`JELLYIDE_UPDATE_REPO` (default `Tae5609/jellyide`). Each release carries
+`jellyide_<tag>_linux_<arch>.tar.gz` (server, frontend build, tag helper)
+and `checksums.txt`. An update downloads the tarball, verifies its
+sha256, runs `server version` to check it starts and reports the tag,
+unpacks it to `<DATA_DIR>/app/<tag>`, waits for running downloads, points
+`<DATA_DIR>/app/current` at it and restarts the process in place. At
+startup the image binary hands over to the installed version when it is
+newer; an image at least as new removes the installed update.
+
+Status shape (all endpoints):
+
+```json
+{
+  "version": "v1.4.0",
+  "image_version": "v1.3.0",
+  "running_update": true,
+  "latest_version": "v1.4.0",
+  "update_available": false,
+  "release_url": "https://github.com/Tae5609/jellyide/releases/tag/v1.4.0",
+  "release_notes": "…",
+  "last_check": "2026-12-15T10:31:34Z",
+  "last_error": "",
+  "state": "idle",
+  "message": "",
+  "target_version": "",
+  "supported": true,
+  "unsupported_reason": "",
+  "can_rollback": true,
+  "platform": "linux/amd64"
+}
+```
+
+`state` is `idle`, `installing`, `waiting_for_downloads`, `restarting`
+or `failed` (the reason is in `message`/`last_error`). `supported` is
+false for `dev` builds, non-Linux hosts and `JELLYIDE_SELF_UPDATE=false`.
+
+#### GET /api/admin/app
+
+The status above.
+
+#### POST /api/admin/app/check
+
+Fetches the latest release and returns the status; a failed check is
+reported in `last_error`.
+
+#### POST /api/admin/app/update
+
+Body (optional) `{"force": true}` reinstalls the latest release even when
+it is not newer. `202` with the status when the install started; `409`
+when already up to date or an update is running; `400` when unsupported;
+`502` when GitHub could not be reached. Poll `GET /api/admin/app` — once
+the server is back, `version` is the new one.
+
+#### POST /api/admin/app/rollback
+
+Leaves the installed update and restarts into the image's own version.
+`202`, or `409` when the image version is already running.
 
 ## 4. Library
 

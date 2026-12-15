@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -22,11 +23,17 @@ import (
 	"yt-scraper/internal/library"
 	"yt-scraper/internal/metadata"
 	"yt-scraper/internal/scanner"
+	"yt-scraper/internal/selfupdate"
 	"yt-scraper/internal/syncconf"
 	"yt-scraper/internal/ytdlp"
 
 	"github.com/gorilla/mux"
 )
+
+// version is the release this binary was built from, set at build time
+// with -ldflags "-X main.version=v1.2.3". Plain builds report "dev" and
+// never update themselves.
+var version = selfupdate.DevVersion
 
 // spaBuildDir is where the frontend build output is expected.
 const spaBuildDir = "./frontend/build"
@@ -53,12 +60,27 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "admin" {
 		os.Exit(runAdmin(os.Args[2:], os.Stdin, os.Stdout))
 	}
+	// `server version` prints the build version (the updater's smoke test).
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(version)
+		return
+	}
 
-	// Initialize config
-	downloadDir := getEnv("DOWNLOAD_DIR", "/mnt/media/music")
-	dbPath := filepath.Join(downloadDir, "jellyide.db")
-	if err := os.MkdirAll(downloadDir, 0o755); err != nil { //nolint:gosec // G301 - shared media library dir, world-readable on purpose
-		log.Fatal("Failed to create download dir: ", err)
+	// Initialize config. The database and other app state live in
+	// DATA_DIR, outside the (often network-mounted) music dir; state left
+	// there by older versions is moved over once.
+	paths, err := resolvePaths()
+	if err != nil {
+		log.Fatal("Failed to prepare storage: ", err)
+	}
+	downloadDir, dataDir, dbPath := paths.Music, paths.Data, paths.DB
+
+	// Hand over to a JellyIDE update installed from the admin panel when
+	// it is newer than this (image) binary. Returns only when there is
+	// nothing to start, or starting it failed.
+	launcher := selfupdate.NewLauncher(filepath.Join(dataDir, "app"), version)
+	if err := launcher.ExecInstalled(); err != nil {
+		log.Printf("Starting the installed update failed, running %s: %v", version, err)
 	}
 
 	// Initialize DB
@@ -91,7 +113,7 @@ func main() {
 	// SAML 2.0 service provider (optional). Built before route registration
 	// so its endpoints can be mounted below; a misconfigured SP is a fatal
 	// error rather than a half-armed login page.
-	samlCfg := auth.LoadSAMLConfig(downloadDir)
+	samlCfg := auth.LoadSAMLConfig(dataDir)
 	if samlCfg.Enabled {
 		if err := authSvc.EnableSAML(context.Background(), samlCfg); err != nil {
 			if cerr := database.Close(); cerr != nil {
@@ -113,7 +135,7 @@ func main() {
 	// Managed yt-dlp binary (T15). The downloader resolves the binary
 	// path through the manager on every job, so an update takes effect
 	// without a restart. YTDLP_MANAGED=false keeps the system yt-dlp.
-	ytdlpMgr := ytdlp.NewManager(database, jobManager, filepath.Join(downloadDir, ".jellyide", "bin"),
+	ytdlpMgr := ytdlp.NewManager(database, jobManager, filepath.Join(dataDir, "bin"),
 		ytdlp.ParseManagedEnv(os.Getenv("YTDLP_MANAGED")))
 	downloader.SetYtDlpResolver(ytdlpMgr)
 	ytdlpMgr.SetGate(downloader)
@@ -134,6 +156,19 @@ func main() {
 		log.Printf("Failed to purge expired trash entries: %v", err)
 	}
 
+	// JellyIDE self-update (admin panel). A restart is requested through
+	// restartCh so the server shuts down cleanly before the exec.
+	restartCh := make(chan struct{}, 1)
+	appUpdater := selfupdate.NewManager(launcher, os.Getenv("JELLYIDE_UPDATE_REPO"),
+		selfupdate.ParseEnabled(os.Getenv("JELLYIDE_SELF_UPDATE")))
+	appUpdater.SetGate(downloader)
+	appUpdater.SetRestart(func() {
+		select {
+		case restartCh <- struct{}{}:
+		default:
+		}
+	})
+
 	// Main Router
 	r := mux.NewRouter()
 
@@ -144,6 +179,7 @@ func main() {
 		authSvc.RegisterSAMLRoutes(apiSub)
 	}
 	api.RegisterRoutes(apiSub, downloader, libService, metaService, jobManager, musicScanner, ytdlpMgr, syncService, authSvc.RequireAdmin)
+	selfupdate.RegisterRoutes(apiSub, appUpdater, authSvc.RequireAdmin)
 
 	// Serve media files
 	r.PathPrefix("/media/").Handler(http.StripPrefix("/media", newMediaHandler(downloadDir)))
@@ -167,7 +203,8 @@ func main() {
 	handler = authSvc.SetupGate(handler)
 
 	port := getEnv("PORT", "8080")
-	log.Printf("JellyIDE Server starting on :%s", port)
+	log.Printf("JellyIDE %s starting on :%s", version, port)
+	log.Printf("Data Dir: %s", dataDir)
 	log.Printf("DB Path: %s", dbPath)
 	log.Printf("Media Dir: %s", downloadDir)
 
@@ -180,11 +217,21 @@ func main() {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
 
+	restarting := false
 	select {
 	case err = <-serveErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("Server error: %v", err)
 		}
+	case <-restartCh:
+		restarting = true
+		log.Println("Restarting for an update...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if serr := srv.Shutdown(shutdownCtx); serr != nil {
+			log.Printf("Graceful shutdown failed: %v", serr)
+		}
+		cancel()
+		err = <-serveErr
 	case <-ctx.Done():
 		log.Println("Shutting down server...")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -198,6 +245,11 @@ func main() {
 
 	if cerr := database.Close(); cerr != nil {
 		log.Printf("Failed to close database: %v", cerr)
+	}
+	if restarting {
+		stopUpdater()
+		rerr := launcher.Restart()
+		log.Fatal("Restart failed: ", rerr)
 	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		stopUpdater()

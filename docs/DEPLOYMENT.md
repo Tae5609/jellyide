@@ -85,7 +85,8 @@ anything that is not an explicit `0/false/no/off` as on).
 
 | Variable | Default | Description |
 |---|---|---|
-| `DOWNLOAD_DIR` | `/mnt/media/music` | Container path of the music library. The SQLite database and the SAML cert/key live inside it. |
+| `DOWNLOAD_DIR` | `/mnt/media/music` | Container path of the music library (may be a network share). |
+| `DATA_DIR` | `/data` | Container path of the app state: the SQLite database, the managed yt-dlp binary, the SAML cert/key and installed JellyIDE updates. Must be a **local** disk or Docker volume — SQLite is unreliable on NFS/SMB. On start, a `jellyide.db` found in `DOWNLOAD_DIR` (older versions) is copied here and the old file renamed `jellyide.db.migrated`. |
 | `PORT` | `8080` | Port the server listens on inside the container. |
 | `AUTH_ENABLED` | `true` | Master switch. `false` disables authentication entirely — every visitor is an anonymous superuser (see [disabling auth](./AUTHENTICATION.md#disabling-auth)). |
 | `AUTH_LOCAL_ENABLED` | `true` | Allow username/password (local) login and self-registration. |
@@ -108,8 +109,8 @@ anything that is not an explicit `0/false/no/off` as on).
 | `SAML_NAME` | `SAML` | Button name shown on the login page. |
 | `SAML_IDP_METADATA_URL` | — (none) | URL of the IdP metadata document (fetched at startup). |
 | `SAML_IDP_METADATA_FILE` | — (none) | Path of a local IdP metadata file (mutually exclusive with the URL). |
-| `SAML_SP_CERT` | `<DOWNLOAD_DIR>/saml/sp.crt` | SP certificate. A self-signed pair is generated here on first start when missing. |
-| `SAML_SP_KEY` | `<DOWNLOAD_DIR>/saml/sp.key` | SP private key (`0600`). |
+| `SAML_SP_CERT` | `<DATA_DIR>/saml/sp.crt` | SP certificate. A self-signed pair is generated here on first start when missing. |
+| `SAML_SP_KEY` | `<DATA_DIR>/saml/sp.key` | SP private key (`0600`). |
 | `SAML_USERNAME_ATTR` | — (NameID fallback) | Assertion attribute used as the username (matched by Name or FriendlyName). |
 | `SAML_EMAIL_ATTR` | `email` | Assertion attribute used as the email. |
 | `SAML_NAME_ATTR` | `displayName` | Assertion attribute used as the display name. |
@@ -119,7 +120,9 @@ anything that is not an explicit `0/false/no/off` as on).
 | `CONCURRENT_DOWNLOAD` | `2` | Read at startup as the initial download concurrency limit: a missing, invalid or below-1 value falls back to the default of 2, and a value above 32 is clamped to 32. Can still be changed at runtime on the Settings page. |
 | `YTDLP_INFO_TIMEOUT` | `120` | Seconds to wait for the yt-dlp playlist-info fetch behind `GET /api/info` before killing it and answering 504 (at most 3 info fetches run at once). A missing, invalid or below-1 value falls back to the default of 120. |
 | `DOWNLOAD_MAX_RETRIES` | `2` | How often a transient download failure is retried automatically, with a 30 s / 2 min / 10 min backoff (capped at 10 min). Permanent failures (HTTP 403/404, unavailable, private, members-only or copyrighted videos) are never retried; `0` disables the automatic retry. Empty or invalid values fall back to the default. |
-| `YTDLP_MANAGED` | `true` | Use the JellyIDE-managed yt-dlp binary: it is installed on first start under `<DOWNLOAD_DIR>/.jellyide/bin` and auto-updated on an interval (Settings page). Anything that is not an explicit `0/false/no/off` keeps managed mode on; `YTDLP_MANAGED=false` makes downloads use the system `yt-dlp` on the `PATH` and leaves the auto-update loop off. |
+| `YTDLP_MANAGED` | `true` | Use the JellyIDE-managed yt-dlp binary: it is installed on first start under `<DATA_DIR>/bin` and auto-updated on an interval (Settings page). Anything that is not an explicit `0/false/no/off` keeps managed mode on; `YTDLP_MANAGED=false` makes downloads use the system `yt-dlp` on the `PATH` and leaves the auto-update loop off. |
+| `JELLYIDE_SELF_UPDATE` | `true` | In-app JellyIDE updates (Settings → JellyIDE). Anything that is not an explicit `0/false/no/off` keeps them on. Updates are installed under `<DATA_DIR>/app` and survive container restarts; pulling a newer image always wins over an older installed update. Updates that need new system packages ship as a new image only. |
+| `JELLYIDE_UPDATE_REPO` | `Tae5609/jellyide` | GitHub repository the updater reads releases from. |
 | `SYNC_CONFLICT_POLICY` | `ask` | Initial policy for a scan that finds the file's tags differ from the database: `ask` (record a conflict and wait for a user decision), `file_wins` (the file overwrites the database) or `db_wins` (the file tags are rewritten from the database). Seeded into the database once at first start; afterwards the value set on the Settings page wins over this variable. |
 
 The compose files also set `IMAGE` (prod compose) and the host-side
@@ -127,21 +130,26 @@ The compose files also set `IMAGE` (prod compose) and the host-side
 
 ## Volumes and data layout
 
-Everything the server persists lives under `DOWNLOAD_DIR` (the mounted
-music volume):
+The server persists data in two places. The music library can live on a
+network share; the app state must be on a local disk (SQLite's file
+locking and WAL shared memory are unreliable over NFS/SMB):
 
 ```
-<DOWNLOAD_DIR>/                  container: /mnt/media/music
+<DATA_DIR>/                      container: /data (named volume jellyide-data)
 ├── jellyide.db                  SQLite database (WAL mode)
 │                                + jellyide.db-wal, jellyide.db-shm while running
-├── saml/                        SAML SP key material (only when SAML_ENABLED=true)
-│   ├── sp.crt                   self-signed cert (auto-generated, 10 years)
-│   ├── sp.key                   RSA private key, mode 0600
-├── .jellyide/
-│   ├── bin/                     managed yt-dlp binary (YTDLP_MANAGED, the default)
-│   │   ├── yt-dlp               checksum-verified release binary
-│   │   └── yt-dlp.prev          previous binary (rollback candidate)
-│   └── trash/                   files displaced by "replace" rename collisions
+├── bin/                         managed yt-dlp binary (YTDLP_MANAGED, the default)
+│   ├── yt-dlp                   checksum-verified release binary
+│   └── yt-dlp.prev              previous binary (rollback candidate)
+├── app/                         JellyIDE updates installed from Settings
+│   ├── <version>/               server, frontend and tag helper of one release
+│   └── current                  version to start instead of the image's own
+└── saml/                        SAML SP key material (only when SAML_ENABLED=true)
+    ├── sp.crt                   self-signed cert (auto-generated, 10 years)
+    └── sp.key                   RSA private key, mode 0600
+
+<DOWNLOAD_DIR>/                  container: /mnt/media/music
+├── .jellyide/trash/             files displaced by "replace" rename collisions
 └── <Artist>/<Album>/            downloaded and scanned music
     ├── album artwork + tracks
 ```
@@ -149,19 +157,29 @@ music volume):
 - **Music.** The compose files mount the host music path read/write at
   `/mnt/media/music`. The server scans it, renames/moves files, and
   writes tag changes in place.
+- **Data.** The compose files mount the named volume `jellyide-data` at
+  `/data`; set `DATA_DIR_HOST` in `.env` to use a host directory on a
+  local disk instead. Without any mount the image's anonymous volume is
+  used and the server logs a warning.
+- **Upgrading from a version that kept the database in the music dir.**
+  On the first start the server copies `<DOWNLOAD_DIR>/jellyide.db` into
+  `DATA_DIR` with `VACUUM INTO` (consistent even with a WAL) and renames
+  the old file to `jellyide.db.migrated` — delete it once all is well. If
+  `DATA_DIR` later turns up empty while the `.migrated` file exists, the
+  data dir was not persisted: the server restores from it and logs a
+  warning. A SAML key pair under `<DOWNLOAD_DIR>/saml` is copied too.
 - **Database.** `jellyide.db` stores the library index, jobs, users,
   sessions and settings. Back it up as described in
   [Backup and restore](#backup-and-restore-sqlite).
-- **SAML cert dir.** The auto-generated SP key lives in the music volume
-  by default, so it persists across container recreates. If you point
-  `SAML_SP_CERT`/`SAML_SP_KEY` at another location, mount **that** path as
-  a persistent volume — a lost key breaks the IdP's trust of this SP and
-  every SAML login until you re-register the certificate.
-- **`.jellyide/`.** The managed yt-dlp binary and its rollback candidate
-  live under `.jellyide/bin` and are re-downloaded from scratch if lost
-  (first start reinstalls). Displaced files from "replace" rename
-  collisions are kept under `.jellyide/trash` for 30 days, then purged at
-  startup; restore them from the Conflicts page before that.
+- **SAML cert dir.** If you point `SAML_SP_CERT`/`SAML_SP_KEY` at another
+  location, mount **that** path as a persistent volume — a lost key
+  breaks the IdP's trust of this SP and every SAML login until you
+  re-register the certificate.
+- **`bin/` and `.jellyide/trash`.** The managed yt-dlp binary is
+  re-downloaded from scratch if lost (first start reinstalls). Displaced
+  files from "replace" rename collisions are kept in the music dir under
+  `.jellyide/trash` for 30 days, then purged at startup; restore them
+  from the Conflicts page before that.
 
 ## Reverse proxy
 
@@ -244,7 +262,10 @@ sessions and job history are only in the database — back up both.
 backup API, which is consistent even with a running server):
 
 ```sh
-# In the host music dir (stop the app first for a fully static copy):
+# In the data dir (stop the app first for a fully static copy):
+docker run --rm -v jellyide-data:/data -v "$PWD/backup:/backup" alpine \
+  sh -c 'apk add -q sqlite && sqlite3 /data/jellyide.db ".backup /backup/$(date +%F).db"'
+# Or, with DATA_DIR_HOST on the host:
 sqlite3 jellyide.db ".backup backup/$(date +%F).db"
 # Copy the music files as usual:
 rsync -a /mnt/media/music/ backup/music/

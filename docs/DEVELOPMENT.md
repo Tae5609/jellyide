@@ -61,7 +61,7 @@ server from the repository root.
 
    ```bash
    cd backend
-   ADMIN_PASSWORD='change-me-123' DOWNLOAD_DIR="$HOME/Music" PORT=8080 go run .
+   ADMIN_PASSWORD='change-me-123' DOWNLOAD_DIR="$HOME/Music" DATA_DIR="$HOME/.local/share/jellyide" PORT=8080 go run .
    ```
 
     - The first start with an empty database bootstraps the admin: with
@@ -70,7 +70,8 @@ server from the repository root.
       mode instead — open `http://localhost:8080/setup` and use the one-time setup token
       from the server log (see [DEPLOYMENT.md](DEPLOYMENT.md) and
       [AUTHENTICATION.md](AUTHENTICATION.md)).
-    - `DOWNLOAD_DIR` (default `/mnt/media/music`) holds the music tree **and** `jellyide.db`.
+    - `DOWNLOAD_DIR` (default `/mnt/media/music`) holds the music tree.
+    - `DATA_DIR` (default `/data`) holds `jellyide.db`, the managed yt-dlp and installed updates; keep it on a local disk.
     - Open `http://localhost:8080` and sign in.
 
 3. Day-to-day frontend work with the CRA dev server:
@@ -202,7 +203,7 @@ Read by `backend/main.go`, `auth.LoadConfig`, `auth.LoadOIDCConfig` and
 `auth.LoadSAMLConfig`. The authoritative, complete table (names, defaults, description)
 lives in [DEPLOYMENT.md](DEPLOYMENT.md); the everyday set:
 
-`PORT` (8080) · `DOWNLOAD_DIR` (/mnt/media/music) · `AUTH_ENABLED` (true) ·
+`PORT` (8080) · `DOWNLOAD_DIR` (/mnt/media/music) · `DATA_DIR` (/data) · `AUTH_ENABLED` (true) ·
 `AUTH_LOCAL_ENABLED` (true) · `ADMIN_USERNAME` (admin) · `ADMIN_PASSWORD` (—) ·
 `REGISTRATION_MODE` (admin_only, seeds the database once) · `COOKIE_SECURE` (false) ·
 `TRUST_PROXY` (false) · `PUBLIC_URL` (http://localhost:8080) · `CONCURRENT_DOWNLOAD`
