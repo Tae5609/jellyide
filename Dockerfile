@@ -2,13 +2,16 @@ FROM golang:alpine AS backend
 # buildx sets TARGETARCH per platform for multi-arch builds; without
 # buildx it is empty and go falls back to the host architecture.
 ARG TARGETARCH
+# Release version baked into the binary (main.version); the release
+# workflow passes the tag. Plain builds stay "dev" and never self-update.
+ARG VERSION=dev
 ENV GOARCH=${TARGETARCH}
 WORKDIR /app
 COPY backend/go.mod .
 RUN go mod download
 COPY backend/ .
 RUN go mod tidy
-RUN CGO_ENABLED=0 GOOS=linux go build -o server .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags "-s -w -X main.version=${VERSION}" -o server .
 
 FROM node:20-alpine AS frontend
 WORKDIR /app
