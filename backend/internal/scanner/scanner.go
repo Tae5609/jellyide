@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,9 +15,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
+	"yt-scraper/internal/coverart"
 	"yt-scraper/internal/jobs"
 	"yt-scraper/internal/library"
 )
@@ -42,6 +43,9 @@ type Scanner struct {
 	// already attempted, so ffmpeg runs at most once per album.
 	coverMu    sync.Mutex
 	coverTried map[string]bool
+	// freshImageAge skips loose images younger than this when looking
+	// for an album cover (they may be a download's thumbnail in flight).
+	freshImageAge time.Duration
 	// Tags rewrites file tags from the DB under the db_wins policy.
 	// Nil disables db_wins (the track is left untouched and logged).
 	Tags TagWriter
@@ -57,6 +61,9 @@ func NewScanner(lib *library.Service, jobManager *jobs.Manager, basePath string)
 		lib:        lib,
 		jobManager: jobManager,
 		basePath:   basePath,
+		// yt-dlp keeps a track's thumbnail on disk for the length of
+		// the download and conversion, which stays well under this.
+		freshImageAge: 2 * time.Minute,
 	}
 	s.probeFile = s.probeFFProbe
 	return s
@@ -526,98 +533,199 @@ func ptrIfNotZero(n int) *int {
 	return &n
 }
 
-// detectCover sets the album cover from an image file in the album
-// directory, or, when there is none and the album has no cover yet, from
-// the artwork embedded in trackPath (yt-dlp downloads embed the thumbnail
-// in the audio file and write no image next to it).
-func (s *Scanner) detectCover(albumID string, dir string, trackPath string) {
-	if s.coverFromImageFile(albumID, dir) {
-		return
-	}
-	s.coverFromEmbedded(albumID, trackPath)
-}
+// coverStems are the well-known cover file names (without extension).
+var coverStems = []string{"cover", "folder", "front", "album"}
 
-// coverFromImageFile looks for a cover image next to the tracks and
-// reports whether one was found.
-func (s *Scanner) coverFromImageFile(albumID string, dir string) bool {
-	coverNames := []string{"cover.jpg", "cover.png", "folder.jpg", "front.jpg", "album.jpg"}
+// coverExts are the image extensions accepted as an album cover file.
+var coverExts = []string{".jpg", ".jpeg", ".png", ".webp"}
 
-	for _, name := range coverNames {
-		path := filepath.Join(dir, name)
-		if _, err := os.Stat(path); err == nil {
-			rel, _ := filepath.Rel(s.basePath, path)
-			if err := s.lib.SetAlbumCover(albumID, "/media/"+filepath.ToSlash(rel)); err != nil {
-				log.Printf("scanner: set cover for album %s: %v", albumID, err)
-			}
+// isCoverExt reports whether name has an accepted image extension.
+func isCoverExt(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	for _, e := range coverExts {
+		if ext == e {
 			return true
 		}
 	}
+	return false
+}
 
+// detectCover keeps the album cover in step with the album directory:
+//
+//  1. a well-known cover file (cover.jpg, folder.png, ...) always wins;
+//  2. an existing cover whose file is still on disk is kept;
+//  3. a cover URL whose file is gone is cleared, then any other image in
+//     the directory that is not a per-track thumbnail is used;
+//  4. otherwise the artwork embedded in trackPath is extracted (yt-dlp
+//     downloads embed the thumbnail and write no image next to the track).
+//
+// Per-track thumbnails matter for downloads: while a playlist downloads,
+// yt-dlp writes "<title>.webp"/"<title>.png" next to the audio before it
+// embeds and deletes it. Picking such a file as the album cover left the
+// album pointing at a file that vanished seconds later.
+func (s *Scanner) detectCover(albumID string, dir string, trackPath string) {
+	if s.coverFromKnownName(albumID, dir) {
+		return
+	}
+	album, err := s.lib.GetAlbum(albumID)
+	if err != nil {
+		return
+	}
+	if album.CoverArt != "" {
+		if s.coverValid(albumID, dir) {
+			return
+		}
+		if err := s.lib.SetAlbumCover(albumID, ""); err != nil {
+			log.Printf("scanner: clear stale cover for album %s: %v", albumID, err)
+			return
+		}
+		album.CoverArt = ""
+	}
+	if s.coverFromOtherImage(albumID, dir) {
+		return
+	}
+	s.coverFromEmbedded(album, trackPath)
+}
+
+// coverValid reports whether the album's stored cover still points at an
+// existing file that is not a per-track thumbnail. Covers that are not
+// served from the music dir (remote URLs) are left alone.
+func (s *Scanner) coverValid(albumID, dir string) bool {
+	path, ok, err := s.lib.CoverFilePath(albumID)
+	if err != nil {
+		// Not a /media/ URL: nothing to verify on disk.
+		return true
+	}
+	if !ok {
+		return false
+	}
+	if _, err := os.Stat(path); err != nil {
+		return false
+	}
+	if filepath.Dir(path) == dir && isTrackThumbnail(dir, filepath.Base(path)) {
+		return false
+	}
+	return true
+}
+
+// setCoverFile stores path (inside the music dir) as the album cover.
+func (s *Scanner) setCoverFile(albumID, path string) {
+	rel, err := filepath.Rel(s.basePath, path)
+	if err != nil {
+		return
+	}
+	if err := s.lib.SetAlbumCover(albumID, "/media/"+filepath.ToSlash(rel)); err != nil {
+		log.Printf("scanner: set cover for album %s: %v", albumID, err)
+	}
+}
+
+// coverFromKnownName looks for a well-known cover file next to the tracks
+// and reports whether one was found.
+func (s *Scanner) coverFromKnownName(albumID string, dir string) bool {
 	files, err := os.ReadDir(dir)
-	if err == nil {
-		for _, f := range files {
-			if !f.IsDir() {
-				ext := strings.ToLower(filepath.Ext(f.Name()))
-				if ext == ".jpg" || ext == ".jpeg" || ext == ".png" {
-					path := filepath.Join(dir, f.Name())
-					rel, _ := filepath.Rel(s.basePath, path)
-					if err := s.lib.SetAlbumCover(albumID, "/media/"+filepath.ToSlash(rel)); err != nil {
-						log.Printf("scanner: set cover for album %s: %v", albumID, err)
-					}
-					return true
-				}
+	if err != nil {
+		return false
+	}
+	byName := make(map[string]string, len(files))
+	for _, f := range files {
+		if !f.IsDir() {
+			byName[strings.ToLower(f.Name())] = f.Name()
+		}
+	}
+	for _, stem := range coverStems {
+		for _, ext := range coverExts {
+			if name, ok := byName[stem+ext]; ok {
+				s.setCoverFile(albumID, filepath.Join(dir, name))
+				return true
 			}
 		}
 	}
 	return false
 }
 
-// maxEmbeddedCoverBytes caps the extracted image size (same limit as uploads).
-const maxEmbeddedCoverBytes = 10 << 20
+// coverFromOtherImage picks any image in dir that is neither a per-track
+// thumbnail nor a file still being written, and reports whether one was
+// found.
+func (s *Scanner) coverFromOtherImage(albumID string, dir string) bool {
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, f := range files {
+		if f.IsDir() || strings.HasPrefix(f.Name(), ".") || !isCoverExt(f.Name()) {
+			continue
+		}
+		if isTrackThumbnail(dir, f.Name()) {
+			continue
+		}
+		if s.freshImageAge > 0 {
+			if info, err := f.Info(); err == nil && time.Since(info.ModTime()) < s.freshImageAge {
+				// Possibly a thumbnail a running download has not paired
+				// with its audio file yet; a later scan picks it up.
+				continue
+			}
+		}
+		s.setCoverFile(albumID, filepath.Join(dir, f.Name()))
+		return true
+	}
+	return false
+}
 
-// coverFromEmbedded extracts the embedded artwork of trackPath with ffmpeg,
-// re-encoded to JPEG (YouTube thumbnails are often WebP), and saves it as
-// the album cover. It only runs when the album has no cover yet, and tries
-// each album at most once per scanner lifetime so albums without embedded
-// art do not spawn ffmpeg for every track on every scan.
-func (s *Scanner) coverFromEmbedded(albumID string, trackPath string) {
-	album, err := s.lib.GetAlbum(albumID)
-	if err != nil || album.CoverArt != "" {
+// isTrackThumbnail reports whether the image name in dir belongs to one
+// track: another, non-image file shares its stem ("Song.png" next to
+// "Song.flac", "Song.webm.part", "Song.temp.flac", ...).
+func isTrackThumbnail(dir, name string) bool {
+	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	if stem == "" {
+		return false
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	prefix := stem + "."
+	for _, e := range entries {
+		other := e.Name()
+		if other == name || e.IsDir() || isCoverExt(other) {
+			continue
+		}
+		if strings.HasPrefix(other, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// coverFromEmbedded extracts the artwork embedded in trackPath and saves
+// it as the album cover. Each version of a track (path, size, mtime) is
+// tried at most once per scanner lifetime, so tracks without art do not
+// cost a read on every scan, while a re-downloaded or re-tagged file is
+// tried again and one failing track does not block the rest of the album.
+func (s *Scanner) coverFromEmbedded(album *library.Album, trackPath string) {
+	st, err := os.Stat(trackPath)
+	if err != nil {
 		return
 	}
+	key := fmt.Sprintf("%s|%d|%d", trackPath, st.Size(), st.ModTime().UnixNano())
 	s.coverMu.Lock()
 	if s.coverTried == nil {
 		s.coverTried = make(map[string]bool)
 	}
-	if s.coverTried[albumID] {
+	if s.coverTried[key] {
 		s.coverMu.Unlock()
 		return
 	}
-	s.coverTried[albumID] = true
+	s.coverTried[key] = true
 	s.coverMu.Unlock()
 
-	data, err := extractEmbeddedCover(trackPath)
-	if err != nil || len(data) == 0 {
+	data, ext, err := coverart.Extract(trackPath)
+	if err != nil {
+		if !errors.Is(err, coverart.ErrNoCover) {
+			log.Printf("scanner: embedded cover of %s: %v", trackPath, err)
+		}
 		return
 	}
-	if _, err := s.lib.SaveCoverArt(album, data, "jpg"); err != nil {
-		log.Printf("scanner: save embedded cover for album %s: %v", albumID, err)
+	if _, err := s.lib.SaveCoverArt(album, data, ext); err != nil {
+		log.Printf("scanner: save embedded cover for album %s: %v", album.ID, err)
 	}
-}
-
-// extractEmbeddedCover returns the first embedded picture of path as JPEG
-// bytes, or nil when the file has none.
-func extractEmbeddedCover(path string) ([]byte, error) {
-	//nolint:gosec // G204 - ffmpeg is a fixed binary; path comes from the walk under basePath (passed as the -i option value)
-	cmd := exec.Command("ffmpeg", "-v", "error", "-i", path,
-		"-an", "-map", "0:v:0", "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "2",
-		"-f", "image2pipe", "-")
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, err
-	}
-	if len(out) > maxEmbeddedCoverBytes || http.DetectContentType(out) != "image/jpeg" {
-		return nil, fmt.Errorf("unexpected embedded cover output (%d bytes)", len(out))
-	}
-	return out, nil
 }
