@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FIELDS, INT_MAX, fieldDef } from './useEditorState';
+import { Icon, Select } from '../../components/ui';
 
 // BulkEditPanel sets one field to one value on all selected rows as
 // pending edits (nothing is written to disk until the changes are applied).
@@ -29,20 +30,22 @@ export default function BulkEditPanel({ selectedCount, onApply, onError }) {
 
   return (
     <section className="bulk-section">
-      <h3 className="bulk-heading">Bulk Edit</h3>
+      <h3 className="bulk-heading">
+        <Icon name="edit" size={15} />
+        Bulk Edit
+      </h3>
       <p className="bulk-hint">
         {selectedCount > 0
           ? `Apply to ${selectedCount} selected track${selectedCount === 1 ? '' : 's'}`
           : 'Select tracks in the grid to use bulk edit'}
       </p>
       <div className="bulk-edit-form">
-        <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Field">
-          {FIELDS.map((f) => (
-            <option key={f.key} value={f.key}>
-              {f.label}
-            </option>
-          ))}
-        </select>
+        <Select
+          aria-label="Field"
+          value={field}
+          onChange={setField}
+          options={FIELDS.map((f) => ({ value: f.key, label: f.label }))}
+        />
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -55,6 +58,7 @@ export default function BulkEditPanel({ selectedCount, onApply, onError }) {
           onClick={apply}
           disabled={selectedCount === 0}
         >
+          <Icon name="check" />
           Apply to selection
         </button>
       </div>

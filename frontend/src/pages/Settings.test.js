@@ -119,19 +119,17 @@ async function renderSettings(opts = {}) {
   };
 }
 
-const limitInput = (container) => container.querySelector('input[type="number"]');
+const limitSlider = (container) =>
+  container.querySelector('[data-testid="downloads-card"] [role="slider"]');
 
 const saveButton = (container) =>
   Array.from(container.querySelectorAll('button')).find(
     (b) => b.textContent === 'Save Configuration',
   );
 
-function setLimit(container, value) {
+function pressKey(el, key) {
   act(() => {
-    const input = limitInput(container);
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-    setter.call(input, value);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   });
 }
 
@@ -146,42 +144,35 @@ const postConfigCalls = (fetchMock) =>
     ([url, opts]) => url === '/api/config' && opts && opts.method === 'POST',
   );
 
-describe('Settings concurrent limit validation', () => {
+describe('Settings concurrent limit slider', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  test('empty limit: inline error, previous value kept, no POST', async () => {
-    const { fetchImpl, container, unmount } = await renderSettings();
+  test('the slider shows the loaded limit and stays within 1..10', async () => {
+    const { container, unmount } = await renderSettings();
+    const slider = limitSlider(container);
+    expect(slider.getAttribute('aria-valuenow')).toBe('2');
+    expect(slider.getAttribute('aria-valuemin')).toBe('1');
+    expect(slider.getAttribute('aria-valuemax')).toBe('10');
 
-    setLimit(container, '');
-    await clickSave(container);
-
-    expect(container.textContent).toContain('Enter a positive whole number');
-    expect(postConfigCalls(fetchImpl)).toHaveLength(0);
-    // The previous value (loaded from /config) is restored, not NaN/null.
-    expect(limitInput(container).value).toBe('2');
-    await unmount();
-  });
-
-  test('non-integer limit: inline error and no POST', async () => {
-    const { fetchImpl, container, unmount } = await renderSettings();
-
-    setLimit(container, '1.5');
-    await clickSave(container);
-    expect(container.textContent).toContain('Enter a positive whole number');
-    expect(postConfigCalls(fetchImpl)).toHaveLength(0);
-
-    setLimit(container, '0');
-    await clickSave(container);
-    expect(postConfigCalls(fetchImpl)).toHaveLength(0);
+    pressKey(slider, 'Home');
+    pressKey(slider, 'ArrowLeft');
+    expect(slider.getAttribute('aria-valuenow')).toBe('1');
+    pressKey(slider, 'End');
+    pressKey(slider, 'ArrowRight');
+    expect(slider.getAttribute('aria-valuenow')).toBe('10');
     await unmount();
   });
 
   test('a valid limit is saved as a number', async () => {
     const { fetchImpl, container, unmount } = await renderSettings();
 
-    setLimit(container, '5');
+    const slider = limitSlider(container);
+    pressKey(slider, 'ArrowRight');
+    pressKey(slider, 'ArrowRight');
+    pressKey(slider, 'ArrowRight');
+    expect(slider.getAttribute('aria-valuenow')).toBe('5');
     await clickSave(container);
 
     const calls = postConfigCalls(fetchImpl);
@@ -207,7 +198,7 @@ describe('Settings admin controls and yt-dlp card', () => {
 
     // Non-admin sees read-only inputs without Save button
     expect(saveButton(container)).toBeUndefined();
-    expect(limitInput(container).disabled).toBe(true);
+    expect(limitSlider(container).getAttribute('aria-disabled')).toBe('true');
 
     // yt-dlp card is hidden from non-admin
     expect(container.querySelector('[data-testid="ytdlp-card"]')).toBeNull();
@@ -219,7 +210,7 @@ describe('Settings admin controls and yt-dlp card', () => {
 
     // Admin sees Save button and enabled inputs
     expect(saveButton(container)).toBeDefined();
-    expect(limitInput(container).disabled).toBe(false);
+    expect(limitSlider(container).getAttribute('aria-disabled')).toBeNull();
 
     // yt-dlp card is visible
     const card = container.querySelector('[data-testid="ytdlp-card"]');
@@ -445,10 +436,11 @@ describe('Settings sync policy card', () => {
 
     // The card is present for admins, with the loaded policy selected.
     expect(container.textContent).toContain('Sync conflicts');
-    const fileWins = Array.from(container.querySelectorAll('input[name="sync_policy"]')).find(
-      (i) => i.value === 'file_wins',
+    const fileWins = Array.from(container.querySelectorAll('[role="radio"]')).find((r) =>
+      r.textContent.startsWith('File wins'),
     );
     expect(fileWins).toBeTruthy();
+    expect(fileWins.getAttribute('aria-checked')).toBe('false');
 
     await act(async () => {
       fileWins.click();
@@ -460,6 +452,7 @@ describe('Settings sync policy card', () => {
       save.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
+    expect(fileWins.getAttribute('aria-checked')).toBe('true');
     const calls = syncPolicyCalls(fetchImpl);
     expect(calls).toHaveLength(1);
     expect(JSON.parse(calls[0][1].body)).toEqual({ policy: 'file_wins' });
@@ -475,6 +468,125 @@ describe('Settings sync policy card', () => {
     await act(async () => {});
     expect(container.textContent).not.toContain('Sync conflicts');
     expect(syncPolicyCalls(fetchImpl)).toHaveLength(0);
+    await unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// JellyIDE self-update card (admin only)
+// ---------------------------------------------------------------------------
+
+const APP_STATUS = {
+  version: 'v1.0.0',
+  image_version: 'v1.0.0',
+  running_update: false,
+  latest_version: 'v1.1.0',
+  update_available: true,
+  release_url: 'https://github.com/Tae5609/jellyide/releases/tag/v1.1.0',
+  release_notes: 'Better covers',
+  last_check: '2026-12-15T10:00:00Z',
+  state: 'idle',
+  supported: true,
+  can_rollback: false,
+  platform: 'linux/amd64',
+};
+
+function mockAppFetch(status, updateResponse) {
+  const base = mockFetch();
+  return jest.fn(async (url, opts = {}) => {
+    if (url === '/api/admin/app') {
+      return new Response(JSON.stringify(status), { status: 200 });
+    }
+    if (url === '/api/admin/app/update' && opts.method === 'POST') {
+      return updateResponse();
+    }
+    return base(url, opts);
+  });
+}
+
+async function renderWith(fetchImpl) {
+  global.fetch = fetchImpl;
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <ModalProvider>
+        <AuthProvider>
+          <Settings />
+        </AuthProvider>
+      </ModalProvider>,
+    );
+  });
+  return { container, unmount: () => act(async () => root.unmount()) };
+}
+
+const buttonByText = (root, text) =>
+  Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text);
+
+describe('Settings JellyIDE update card', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('shows the running and latest versions', async () => {
+    const fetchImpl = mockAppFetch(APP_STATUS, () => new Response(null, { status: 500 }));
+    const { container, unmount } = await renderWith(fetchImpl);
+    const card = container.querySelector('[data-testid="app-update-card"]');
+    expect(card.textContent).toContain('v1.0.0');
+    expect(card.textContent).toContain('v1.1.0');
+    expect(card.textContent).toContain('Update available');
+    expect(buttonByText(card, 'Roll back').disabled).toBe(true);
+    await unmount();
+  });
+
+  test('update asks for confirmation, then posts and shows progress', async () => {
+    const fetchImpl = mockAppFetch(
+      APP_STATUS,
+      () =>
+        new Response(
+          JSON.stringify({
+            ...APP_STATUS,
+            state: 'installing',
+            message: 'Downloading v1.1.0…',
+            target_version: 'v1.1.0',
+          }),
+          { status: 202 },
+        ),
+    );
+    const { container, unmount } = await renderWith(fetchImpl);
+    const card = container.querySelector('[data-testid="app-update-card"]');
+    const updates = () =>
+      fetchImpl.mock.calls.filter(([url]) => url === '/api/admin/app/update').length;
+
+    await act(async () => {
+      buttonByText(card, 'Update JellyIDE').click();
+    });
+    expect(container.querySelector('.modal-title').textContent).toBe('Update JellyIDE?');
+    expect(updates()).toBe(0);
+
+    await act(async () => {
+      buttonByText(container.querySelector('.modal-actions'), 'Confirm').click();
+    });
+    expect(updates()).toBe(1);
+    expect(card.textContent).toContain('Downloading v1.1.0');
+    await unmount();
+  });
+
+  test('an unsupported build explains why and disables the update', async () => {
+    const fetchImpl = mockAppFetch(
+      {
+        ...APP_STATUS,
+        version: 'dev',
+        supported: false,
+        unsupported_reason: 'This is a development build; update it from source.',
+      },
+      () => new Response(null, { status: 500 }),
+    );
+    const { container, unmount } = await renderWith(fetchImpl);
+    const card = container.querySelector('[data-testid="app-update-card"]');
+    expect(card.textContent).toContain('development build');
+    expect(buttonByText(card, 'Update JellyIDE').disabled).toBe(true);
     await unmount();
   });
 });

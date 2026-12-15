@@ -138,9 +138,9 @@ describe('SyncPage', () => {
 
     // Pick file for the title, a custom value for the year.
     const titleRow = screen.getByText('DB Title').closest('tr');
-    await user.click(titleRow.querySelectorAll('input[type=radio]')[1]); // File
+    await user.click(titleRow.querySelectorAll('[role=radio]')[1]); // File
     const yearRow = screen.getByText('2001').closest('tr');
-    await user.click(yearRow.querySelectorAll('input[type=radio]')[2]); // Custom
+    await user.click(yearRow.querySelectorAll('[role=radio]')[2]); // Custom
     await user.type(yearRow.querySelector('.sync-custom-input'), '2002');
 
     // Resolve is enabled once every field has a choice.

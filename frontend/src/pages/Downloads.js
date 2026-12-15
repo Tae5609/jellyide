@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
+import { Checkbox, Icon } from '../components/ui';
 
 export default function Downloads() {
   const { showAlert } = useModal();
@@ -123,6 +124,7 @@ export default function Downloads() {
           onKeyDown={(e) => e.key === 'Enter' && fetchPlaylist()}
         />
         <button className="btn-primary" onClick={fetchPlaylist} disabled={loading}>
+          <Icon name={loading ? 'refresh' : 'search'} className={loading ? 'spin' : ''} />
           {loading ? 'Analyzing...' : 'Fetch Metadata'}
         </button>
       </div>
@@ -153,6 +155,7 @@ export default function Downloads() {
             onClick={applyBulkEdit}
             disabled={selected.size === 0 || (!bulkArtist && !bulkAlbum)}
           >
+            <Icon name="check" />
             Apply to Selected ({selected.size})
           </button>
         </div>
@@ -170,6 +173,7 @@ export default function Downloads() {
               onClick={queueDownloads}
               disabled={queueing || selected.size === 0}
             >
+              <Icon name="download" />
               {queueing ? 'Queueing...' : `Download ${selected.size} Tracks`}
             </button>
           </div>
@@ -179,9 +183,10 @@ export default function Downloads() {
               <thead>
                 <tr>
                   <th className="th-select">
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      aria-label="Select all tracks"
                       checked={selected.size === playlist.items.length}
+                      indeterminate={selected.size > 0 && selected.size < playlist.items.length}
                       onChange={() => {
                         if (selected.size === playlist.items.length) setSelected(new Set());
                         else setSelected(new Set(playlist.items.map((i) => i.id)));
@@ -204,8 +209,8 @@ export default function Downloads() {
                     }}
                   >
                     <td className="td-center">
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        aria-label={`Select ${item.title}`}
                         checked={selected.has(item.id)}
                         onChange={() => toggleSelect(item.id)}
                       />

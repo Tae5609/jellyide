@@ -419,7 +419,8 @@ describe('MetadataPage T16 apply flow', () => {
     const select = screen.getByRole('combobox', {
       name: /Rename collision for One/i,
     });
-    await user.selectOptions(select, 'replace');
+    await user.click(select);
+    await user.click(screen.getByRole('option', { name: /Replace the file/ }));
 
     await user.click(screen.getByRole('button', { name: /Apply 1 change/ }));
     await screen.findByText(/Changes applied successfully/i);

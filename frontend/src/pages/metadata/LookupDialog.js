@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../api';
 import { errorFromResponse } from './useEditorState';
+import { Checkbox, Icon } from '../../components/ui';
 
 // Rows matched with less than this confidence are highlighted.
 const LOW_CONFIDENCE = 0.6;
@@ -198,38 +199,44 @@ export default function LookupDialog({ albumId, album, onClose, onApply, onError
                 const low = m.confidence < LOW_CONFIDENCE;
                 return (
                   <div key={m.track_id} className={`lookup-row ${low ? 'low-confidence' : ''}`}>
-                    <label className="lookup-row-include">
-                      <input
-                        type="checkbox"
-                        checked={rowAll}
-                        disabled={fieldKeys.length === 0}
-                        onChange={() => toggleRow(m.track_id)}
-                      />
-                      <span className="lookup-current">
-                        {textOf(m.current && m.current.title) || '—'}
-                      </span>
-                      <span
-                        className={`lookup-confidence ${low ? 'low' : ''}`}
-                        title={low ? 'Low match confidence' : 'Match confidence'}
-                      >
-                        {Math.round(m.confidence * 100)}%
-                      </span>
-                    </label>
+                    <Checkbox
+                      className="lookup-row-include"
+                      checked={rowAll}
+                      disabled={fieldKeys.length === 0}
+                      onChange={() => toggleRow(m.track_id)}
+                      label={
+                        <>
+                          <span className="lookup-current">
+                            {textOf(m.current && m.current.title) || '—'}
+                          </span>
+                          <span
+                            className={`lookup-confidence ${low ? 'low' : ''}`}
+                            title={low ? 'Low match confidence' : 'Match confidence'}
+                          >
+                            {low && <Icon name="alert" size={12} />}
+                            {Math.round(m.confidence * 100)}%
+                          </span>
+                        </>
+                      }
+                    />
                     <div className="lookup-fields">
                       {fieldKeys.map((f) => (
-                        <label key={f} className="lookup-field">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(row[f])}
-                            onChange={() => toggleField(m.track_id, f)}
-                          />
-                          <span className="lookup-field-name">{f}</span>
-                          <span className="lookup-field-old">
-                            {textOf(m.current && m.current[f]) || '—'}
-                          </span>
-                          <span className="lookup-arrow">→</span>
-                          <span className="lookup-field-new">{textOf(m.proposed[f])}</span>
-                        </label>
+                        <Checkbox
+                          key={f}
+                          className="lookup-field"
+                          checked={Boolean(row[f])}
+                          onChange={() => toggleField(m.track_id, f)}
+                          label={
+                            <>
+                              <span className="lookup-field-name">{f}</span>
+                              <span className="lookup-field-old">
+                                {textOf(m.current && m.current[f]) || '—'}
+                              </span>
+                              <Icon name="chevronRight" size={13} className="lookup-arrow" />
+                              <span className="lookup-field-new">{textOf(m.proposed[f])}</span>
+                            </>
+                          }
+                        />
                       ))}
                       {fieldKeys.length === 0 && (
                         <span className="lookup-field-none">No proposed changes</span>
@@ -240,15 +247,13 @@ export default function LookupDialog({ albumId, album, onClose, onApply, onError
               })}
             </div>
 
-            <label className="lookup-cover-option">
-              <input
-                type="checkbox"
-                checked={setCover}
-                disabled={!release.cover_url}
-                onChange={(e) => setSetCover(e.target.checked)}
-              />
-              Set cover art from release ({release.cover_url ? 'available' : 'none'})
-            </label>
+            <Checkbox
+              className="lookup-cover-option"
+              checked={setCover}
+              disabled={!release.cover_url}
+              onChange={setSetCover}
+              label={`Set cover art from release (${release.cover_url ? 'available' : 'none'})`}
+            />
 
             <div className="dialog-actions">
               <button type="button" className="btn-secondary" onClick={onClose}>
