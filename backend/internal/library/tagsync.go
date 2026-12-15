@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
+	"strconv"
 )
 
 // CanonicalTagFields are the ten tag fields JellyIDE tracks for sync
@@ -66,6 +68,10 @@ func NormalizeTagValues(raw map[string]interface{}) TagValues {
 			}
 			continue
 		}
+		if field == "year" {
+			out[field] = yearValue(value)
+			continue
+		}
 		if tagIntFields[field] {
 			if n, ok := toIntValue(value); ok {
 				out[field] = n
@@ -81,6 +87,38 @@ func NormalizeTagValues(raw map[string]interface{}) TagValues {
 		}
 	}
 	return out
+}
+
+// ParseYear takes the first four digits of the first run of four or more
+// digits in values like "2001", "2001-05-15", "20010515" (yt-dlp writes
+// the upload date that way) or "Spring 1973"; it returns 0 when none is
+// present. The scanner, the Python tag helper and the sync check all read
+// years this way, so a file dated "20010515" matches a database year 2001.
+func ParseYear(value string) int {
+	m := yearRegexp.FindString(value)
+	if m == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(m[:4])
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+var yearRegexp = regexp.MustCompile(`\d{4,}`)
+
+// yearValue normalizes a raw year (number or text) with ParseYear, so a
+// numeric 20010515 and the text "2001-05-15" both read as 2001.
+func yearValue(value interface{}) int {
+	if s, ok := value.(string); ok {
+		return ParseYear(s)
+	}
+	n, ok := toIntValue(value)
+	if !ok {
+		return 0
+	}
+	return ParseYear(strconv.Itoa(n))
 }
 
 // toIntValue parses a JSON-decoded (or Go-native) number or numeric text
