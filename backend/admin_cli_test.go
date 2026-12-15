@@ -11,13 +11,14 @@ import (
 	"yt-scraper/internal/db"
 )
 
-// seedCLIDB opens a fresh database in a temp dir, points DOWNLOAD_DIR at
-// it, and returns the test-side service (for seeding and assertions) plus
+// seedCLIDB opens a fresh database in a temp dir, points DATA_DIR (and
+// DOWNLOAD_DIR) at it, and returns the test-side service (for seeding and assertions) plus
 // a runner that invokes runAdmin exactly like the process would.
 func seedCLIDB(t *testing.T) (*auth.Service, func(args []string, stdin string) (int, string)) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("DOWNLOAD_DIR", dir)
+	t.Setenv("DATA_DIR", dir)
 	// Keep the environment from bootstrapping an admin through the CLI's
 	// own service.
 	t.Setenv("ADMIN_PASSWORD", "")
@@ -71,7 +72,7 @@ func TestAdminCLINoArgsShowsUsage(t *testing.T) {
 	}
 }
 
-// runAndCapture runs the CLI through runAdmin (DOWNLOAD_DIR is set by the
+// runAndCapture runs the CLI through runAdmin (DATA_DIR is set by the
 // per-test seedCLIDB call) and returns the exit code and output.
 func runAndCapture(t *testing.T, args []string, stdin string) (int, string) {
 	t.Helper()
