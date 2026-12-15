@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,9 +22,6 @@ import (
 	"yt-scraper/internal/jobs"
 	"yt-scraper/internal/library"
 )
-
-// yearRegexp finds the first run of four or more digits (a year).
-var yearRegexp = regexp.MustCompile(`\d{4,}`)
 
 // TagWriter writes audio file tags. The scanner only needs WriteFields
 // (the db_wins policy rewrites the file tags from the DB). Production
@@ -134,20 +130,8 @@ func parseTrackNumber(value string) int {
 	return n
 }
 
-// parseYear takes the first four digits of the first run of four or more
-// digits in values like "2001", "2001-05-15" or "Spring 1973"; it returns 0
-// when none is present.
-func parseYear(value string) int {
-	m := yearRegexp.FindString(value)
-	if m == "" {
-		return 0
-	}
-	n, err := strconv.Atoi(m[:4])
-	if err != nil {
-		return 0
-	}
-	return n
-}
+// parseYear reads a year from a date tag; see library.ParseYear.
+func parseYear(value string) int { return library.ParseYear(value) }
 
 // parseFFProbe parses ffprobe JSON output and derives the track's tag
 // fields, duration and bitrate for the file at path. Fallbacks: the title

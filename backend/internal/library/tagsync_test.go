@@ -110,3 +110,20 @@ func TestTagValueText(t *testing.T) {
 		t.Fatalf("empty = %q", got)
 	}
 }
+
+func TestNormalizeYearFromFullDate(t *testing.T) {
+	for _, raw := range []interface{}{"20010515", "2001-05-15", "2001", 2001, 20010515, float64(20010515), "Spring 2001"} {
+		got := NormalizeTagValues(map[string]interface{}{"year": raw})["year"]
+		if got != 2001 {
+			t.Errorf("year %#v normalized to %v, want 2001", raw, got)
+		}
+	}
+	if !TagValueEqual("year", "20010515", 2001) {
+		t.Error("file date 20010515 should equal DB year 2001")
+	}
+	for _, raw := range []interface{}{nil, "", "n/a", 0} {
+		if got := NormalizeTagValues(map[string]interface{}{"year": raw})["year"]; got != 0 {
+			t.Errorf("year %#v normalized to %v, want 0", raw, got)
+		}
+	}
+}

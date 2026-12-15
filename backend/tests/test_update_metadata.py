@@ -124,6 +124,33 @@ def test_roundtrip_fields(tmp_path, fmt):
         assert tags[field] == value, f"{fmt}: {field} = {tags[field]!r}, want {value!r}"
 
 
+@pytest.mark.parametrize("fmt", ["flac", "ogg"])
+@pytest.mark.parametrize("date", ["20010515", "2001-05-15", "2001"])
+def test_read_year_from_full_date(tmp_path, fmt, date):
+    # yt-dlp writes the upload date as YYYYMMDD; it must read as the year
+    # the scanner and the database use, or every save reports a conflict.
+    path = make_file(tmp_path, fmt)
+    tagged = tmp_path / f"dated.{GENERATORS[fmt][0]}"
+    subprocess.run(
+        [
+            FFMPEG,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(path),
+            "-metadata",
+            f"date={date}",
+            "-c",
+            "copy",
+            str(tagged),
+        ],
+        check=True,
+    )
+    assert read_tags(tagged)["year"] == 2001
+
+
 @pytest.mark.parametrize("fmt", sorted(GENERATORS))
 def test_null_deletes_tag(tmp_path, fmt):
     path = make_file(tmp_path, fmt)

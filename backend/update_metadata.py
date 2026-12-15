@@ -82,9 +82,22 @@ def _to_int(raw):
     return int(match.group(0))
 
 
+def _to_year(raw):
+    """Parse a year from '2001', '2001-05-15', '20010515' (yt-dlp's upload
+    date) or 'Spring 1973': the first four digits of the first run of four
+    or more digits. Matches parseYear in the Go scanner and ParseYear in
+    internal/library, so the file side and the database agree."""
+    match = re.search(r"\d{4,}", str(raw))
+    if match is None:
+        return None
+    return int(match.group(0)[:4])
+
+
 def _parse_field(field, raw):
     if raw is None:
         return None
+    if field == "year":
+        return _to_year(raw)
     if field in INT_FIELDS:
         return _to_int(raw)
     return str(raw)
@@ -134,7 +147,7 @@ def _read_m4a(audio):
         if field in ("track_number", "disc_number"):
             tags[field] = int(value[0])
         elif field == "year":
-            tags[field] = _to_int(value)
+            tags[field] = _to_year(value)
         else:
             tags[field] = str(value)
     return tags
