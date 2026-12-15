@@ -319,13 +319,15 @@ func (m *Manager) StartUpdate(ctx context.Context, force bool) error {
 	m.mu.Lock()
 	m.target = rel.Tag
 	m.mu.Unlock()
-	go m.install(rel)
+	// The install outlives the HTTP request: keep its values, drop its
+	// cancellation.
+	go m.install(context.WithoutCancel(ctx), rel)
 	return nil
 }
 
 // install downloads, verifies and activates rel, then restarts.
-func (m *Manager) install(rel *Release) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+func (m *Manager) install(parent context.Context, rel *Release) {
+	ctx, cancel := context.WithTimeout(parent, 15*time.Minute)
 	defer cancel()
 
 	if err := os.MkdirAll(m.launcher.AppDir, 0o750); err != nil {
