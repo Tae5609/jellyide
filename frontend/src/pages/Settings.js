@@ -23,7 +23,7 @@ function CardHead({ icon, title, subtitle, aside }) {
         <Icon name={icon} size={18} />
       </span>
       <div className="card-head-text">
-        <h3 className="card-head-title settings-card-title">{title}</h3>
+        <h2 className="card-head-title settings-card-title">{title}</h2>
         {subtitle && <p className="card-head-subtitle">{subtitle}</p>}
       </div>
       {aside && <div className="card-head-aside">{aside}</div>}
@@ -54,7 +54,7 @@ export default function Settings() {
   return (
     <div className="page-container fade-in-up">
       <div className="page-header">
-        <h2 className="page-title">Settings</h2>
+        <h1 className="page-title">Settings</h1>
         <p className="page-subtitle">Configure platform behavior</p>
       </div>
 
@@ -955,10 +955,10 @@ function YtDlpCard() {
       </div>
 
       <div className="settings-divider" />
-      <h4 className="settings-subheading">
+      <h3 className="settings-subheading">
         <Icon name="calendar" size={15} />
         Auto-update
-      </h4>
+      </h3>
       <div className="settings-field">
         <Switch
           checked={autoUpdate}

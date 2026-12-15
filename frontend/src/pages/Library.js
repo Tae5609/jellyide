@@ -134,10 +134,11 @@ export default function Library() {
 
   return (
     <div className="library-layout">
+      <h1 className="sr-only">Library</h1>
       {/* Sidebar: Artist List */}
       <div className="artist-list">
         <div className="artist-list-head">
-          <h3 className="artist-list-title">Artists</h3>
+          <h2 className="artist-list-title">Artists</h2>
           <button
             className="btn-secondary btn-compact"
             onClick={triggerScan}

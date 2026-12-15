@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../api';
 import { errorFromResponse } from './useEditorState';
 import { Checkbox, Icon } from '../../components/ui';
+import { useDialog } from '../../components/a11y';
 
 // Rows matched with less than this confidence are highlighted.
 const LOW_CONFIDENCE = 0.6;
@@ -16,6 +17,7 @@ function textOf(v) {
 // fields as pending edits (nothing is written yet) and optionally passes the
 // release cover URL to the parent.
 export default function LookupDialog({ albumId, album, onClose, onApply, onError }) {
+  const dialogRef = useDialog();
   const defaultQuery = `${album.artist || ''} ${album.title || ''}`.trim();
   const initialQuery = useRef(defaultQuery);
   const [query, setQuery] = useState(defaultQuery);
@@ -117,10 +119,17 @@ export default function LookupDialog({ albumId, album, onClose, onApply, onError
   const entryCount = stagedEntries().length;
 
   return (
-    <div className="overlay" role="dialog" aria-label="MusicBrainz lookup">
+    <div
+      className="overlay"
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="MusicBrainz lookup"
+    >
       <div className="dialog lookup-dialog fade-in-up">
         <div className="dialog-head">
-          <h3 className="dialog-title">MusicBrainz Lookup</h3>
+          <h2 className="dialog-title">MusicBrainz Lookup</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close lookup">
             ✕
           </button>
@@ -145,7 +154,11 @@ export default function LookupDialog({ albumId, album, onClose, onApply, onError
                 {searching ? 'Searching…' : 'Search'}
               </button>
             </div>
-            {results && results.error && <p className="lookup-error">{results.error}</p>}
+            {results && results.error && (
+              <p className="lookup-error" role="alert">
+                {results.error}
+              </p>
+            )}
             {searching && <p className="lookup-status">Searching MusicBrainz…</p>}
             {loadingRelease && <p className="lookup-status">Loading release…</p>}
             {Array.isArray(results) && (

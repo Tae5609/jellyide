@@ -30,10 +30,10 @@ export default function BulkEditPanel({ selectedCount, onApply, onError }) {
 
   return (
     <section className="bulk-section">
-      <h3 className="bulk-heading">
+      <h2 className="bulk-heading">
         <Icon name="edit" size={15} />
         Bulk Edit
-      </h3>
+      </h2>
       <p className="bulk-hint">
         {selectedCount > 0
           ? `Apply to ${selectedCount} selected track${selectedCount === 1 ? '' : 's'}`

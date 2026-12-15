@@ -63,10 +63,10 @@ export default function Login() {
   return (
     <div className="login-page">
       <div className="login-card fade-in-up">
-        <div className="login-logo">
+        <h1 className="login-logo">
           <Logo />
           <span>JellyIDE</span>
-        </div>
+        </h1>
 
         {banner && (
           <div className="login-error" role="alert">

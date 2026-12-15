@@ -56,10 +56,10 @@ export default function Setup() {
   return (
     <div className="login-page">
       <div className="login-card fade-in-up">
-        <div className="login-logo">
+        <h1 className="login-logo">
           <Logo />
           <span>JellyIDE — First-run Setup</span>
-        </div>
+        </h1>
 
         <p className="login-hint">
           Find the setup token in the server logs: <code>docker logs jelly-ide</code>

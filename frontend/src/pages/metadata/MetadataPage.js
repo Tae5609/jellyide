@@ -26,6 +26,7 @@ import HistoryDrawer from './HistoryDrawer';
 import VersionConflictDialog from './VersionConflictDialog';
 import useShortcuts from './useShortcuts';
 import { Icon, Select } from '../../components/ui';
+import { useDialog } from '../../components/a11y';
 
 // collectFlagged pulls the per-track conflict entries out of a finished
 // apply job's details (version_conflict = the optimistic lock fired at run
@@ -116,6 +117,9 @@ export default function MetadataPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState(null); // 'bulk' | 'find' | 'cover'
+  const reviewRef = useDialog(reviewOpen);
+  const helpRef = useDialog(helpOpen);
+  const panelRef = useDialog(Boolean(mobilePanel));
   const [toolsOpen, setToolsOpen] = useState(false);
 
   // Jobs / cover
@@ -641,21 +645,29 @@ export default function MetadataPage() {
               </button>
             </div>
           ) : (
-            <h2
-              className="album-title-edit"
-              onClick={() => setIsEditingAlbum(true)}
-              title="Click to rename album"
-            >
-              {album?.title}
-              <Icon name="edit" size={14} className="album-title-edit-icon" />
-            </h2>
+            <h1 className="album-title-heading">
+              <button
+                type="button"
+                className="album-title-edit"
+                onClick={() => setIsEditingAlbum(true)}
+                title="Rename album"
+              >
+                {album?.title}
+                <Icon name="edit" size={14} className="album-title-edit-icon" />
+                <span className="sr-only">(rename)</span>
+              </button>
+            </h1>
           )}
           <p className="metadata-sub">
             {album?.artist} · {state.tracks.length} tracks
           </p>
         </div>
         <div className="metadata-actions">
-          {coverBusy && <span className="md-busy">Setting cover art…</span>}
+          {coverBusy && (
+            <span className="md-busy" role="status">
+              Setting cover art…
+            </span>
+          )}
           <span className="shortcut-hint desktop-only">
             <Icon name="keyboard" size={14} />
             Press <span className="kbd">?</span> for shortcuts
@@ -793,9 +805,17 @@ export default function MetadataPage() {
       {/* Mobile: bulk / find / cover behind the action bar */}
       {mobilePanel && (
         <div className="overlay md-mobile-panel" onClick={() => setMobilePanel(null)}>
-          <div className="dialog fade-in-up" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="dialog fade-in-up"
+            ref={panelRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={panelTitles[mobilePanel]}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="dialog-head">
-              <h3 className="dialog-title">{panelTitles[mobilePanel]}</h3>
+              <h2 className="dialog-title">{panelTitles[mobilePanel]}</h2>
               <button
                 type="button"
                 className="icon-btn"
@@ -838,10 +858,17 @@ export default function MetadataPage() {
 
       {/* Review & apply diff */}
       {reviewOpen && (
-        <div className="overlay" role="dialog" aria-label="Review changes">
+        <div
+          className="overlay"
+          ref={reviewRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Review changes"
+        >
           <div className="dialog review-dialog fade-in-up">
             <div className="dialog-head">
-              <h3 className="dialog-title">Review &amp; Apply</h3>
+              <h2 className="dialog-title">Review &amp; Apply</h2>
               <button
                 type="button"
                 className="icon-btn"
@@ -965,10 +992,17 @@ export default function MetadataPage() {
 
       {/* Keyboard shortcuts help (desktop only) */}
       {helpOpen && (
-        <div className="overlay" role="dialog" aria-label="Keyboard shortcuts">
+        <div
+          className="overlay"
+          ref={helpRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard shortcuts"
+        >
           <div className="dialog help-dialog fade-in-up">
             <div className="dialog-head">
-              <h3 className="dialog-title">Keyboard Shortcuts</h3>
+              <h2 className="dialog-title">Keyboard Shortcuts</h2>
               <button
                 type="button"
                 className="icon-btn"

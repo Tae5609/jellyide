@@ -48,10 +48,10 @@ export default function FindReplacePanel({ trackIds, analysis, onPreview, onNoti
 
   return (
     <section className="bulk-section">
-      <h3 className="bulk-heading">
+      <h2 className="bulk-heading">
         <Icon name="search" size={15} />
         Find &amp; Replace
-      </h3>
+      </h2>
       <div className="bulk-edit-form">
         <Select
           aria-label="Field"
