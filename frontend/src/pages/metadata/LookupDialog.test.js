@@ -73,7 +73,7 @@ const fieldCheckbox = (row, fieldName) => {
   const label = Array.from(labels).find(
     (l) => l.querySelector('.lookup-field-name').textContent === fieldName,
   );
-  return label.querySelector('input');
+  return label;
 };
 
 describe('LookupDialog', () => {
@@ -121,8 +121,8 @@ describe('LookupDialog', () => {
     // The low-confidence row starts unchecked; its row checkbox toggles
     // all of its fields at once (check it in, staging its title).
     const row2 = rowFor(1);
-    expect(row2.querySelector('.lookup-row-include input')).not.toBeChecked();
-    await user.click(row2.querySelector('.lookup-row-include input'));
+    expect(row2.querySelector('.lookup-row-include')).not.toBeChecked();
+    await user.click(row2.querySelector('.lookup-row-include'));
     // Uncheck one field on the first row (year).
     await user.click(fieldCheckbox(rowFor(0), 'year'));
 
@@ -146,7 +146,7 @@ describe('LookupDialog', () => {
     await openRelease(user);
 
     // The low-confidence row is unchecked by default: 2 fields staged.
-    await user.click(screen.getByLabelText(/Set cover art/));
+    await user.click(screen.getByRole('checkbox', { name: /Set cover art/ }));
     await user.click(screen.getByRole('button', { name: /Stage 2 fields/ }));
 
     const [entries, coverUrl] = onApply.mock.calls[0];

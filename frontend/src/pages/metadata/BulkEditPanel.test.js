@@ -15,7 +15,8 @@ describe('BulkEditPanel', () => {
     const user = userEvent.setup();
     const { onApply } = renderPanel();
 
-    await user.selectOptions(screen.getByLabelText('Field'), 'Genre');
+    await user.click(screen.getByLabelText('Field'));
+    await user.click(screen.getByRole('option', { name: 'Genre' }));
     // Literal spaces: user-event types them, {Space} tokens are no-ops.
     await user.type(screen.getByLabelText('Value'), '  Jazz  ');
     await user.click(screen.getByRole('button', { name: 'Apply to selection' }));
@@ -39,7 +40,8 @@ describe('BulkEditPanel', () => {
     const user = userEvent.setup();
     const { onApply } = renderPanel();
 
-    await user.selectOptions(screen.getByLabelText('Field'), 'Genre');
+    await user.click(screen.getByLabelText('Field'));
+    await user.click(screen.getByRole('option', { name: 'Genre' }));
     await user.click(screen.getByRole('button', { name: 'Apply to selection' }));
 
     expect(onApply).toHaveBeenCalledWith('genre', null);
@@ -49,7 +51,8 @@ describe('BulkEditPanel', () => {
     const user = userEvent.setup();
     const { onApply } = renderPanel();
 
-    await user.selectOptions(screen.getByLabelText('Field'), '#');
+    await user.click(screen.getByLabelText('Field'));
+    await user.click(screen.getByRole('option', { name: '#' }));
     await user.type(screen.getByLabelText('Value'), '  3  ');
     await user.click(screen.getByRole('button', { name: 'Apply to selection' }));
 

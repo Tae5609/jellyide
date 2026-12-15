@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useModal } from '../components/ModalContext';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
+import { Checkbox, Icon } from '../components/ui';
 
 // messageFrom extracts the server's error message from a failed response.
 async function messageFrom(res, fallback) {
@@ -122,6 +123,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => approve(u)}
         >
+          <Icon name="checkCircle" size={14} />
           Approve
         </button>
       )}
@@ -132,6 +134,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => enable(u)}
         >
+          <Icon name="play" size={14} />
           Enable
         </button>
       )}
@@ -142,6 +145,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => disable(u)}
         >
+          <Icon name="pause" size={14} />
           Disable
         </button>
       )}
@@ -152,6 +156,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => toggleAdmin(u)}
         >
+          <Icon name="shield" size={14} />
           Remove admin
         </button>
       ) : (
@@ -161,6 +166,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => toggleAdmin(u)}
         >
+          <Icon name="shield" size={14} />
           Make admin
         </button>
       )}
@@ -171,6 +177,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => resetPassword(u)}
         >
+          <Icon name="key" size={14} />
           Reset password
         </button>
       )}
@@ -181,6 +188,7 @@ export default function Users() {
           disabled={busyId === u.id}
           onClick={() => removeUser(u)}
         >
+          <Icon name="trash" size={14} />
           Delete
         </button>
       )}
@@ -195,6 +203,7 @@ export default function Users() {
           <p className="page-subtitle">Manage accounts and registration</p>
         </div>
         <button type="button" className="btn-primary" onClick={() => setDialog({ type: 'create' })}>
+          <Icon name="userPlus" />
           Create user
         </button>
       </div>
@@ -411,15 +420,12 @@ function CreateUserDialog({ onClose }) {
           />
         </div>
         <div className="settings-field">
-          <label className="settings-checkbox-label">
-            <input
-              type="checkbox"
-              name="is_admin"
-              checked={isAdmin}
-              onChange={(e) => setIsAdmin(e.target.checked)}
-            />
-            Grant admin rights
-          </label>
+          <Checkbox
+            checked={isAdmin}
+            onChange={(next) => setIsAdmin(next)}
+            label="Grant admin rights"
+            data-field="is_admin"
+          />
         </div>
         <div className="modal-actions">
           <button type="button" className="btn-secondary" onClick={() => onClose(false)}>

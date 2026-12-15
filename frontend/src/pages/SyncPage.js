@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
+import { Icon, RadioGroup } from '../components/ui';
 import { waitForJob, errorFromResponse } from './metadata/useEditorState';
 
 const FIELD_LABELS = {
@@ -28,6 +29,12 @@ const textOf = (v) => (v === null || v === undefined ? '' : String(v));
 // SyncPage is the T16 "Conflicts" page: open sync conflicts (pick a value
 // per field and resolve), missing tracks (relink to a candidate file or
 // delete the row) and the trash (restore displaced files).
+const CHOICES = [
+  { value: 'db', label: 'JellyIDE' },
+  { value: 'file', label: 'File' },
+  { value: 'custom', label: 'Custom' },
+];
+
 export default function SyncPage() {
   const { showAlert, showConfirm } = useModal();
   const [tab, setTab] = useState('conflicts');
@@ -322,36 +329,14 @@ export default function SyncPage() {
                               <td className="review-old">{textOf(f.db_value) || '—'}</td>
                               <td className="review-new">{textOf(f.file_value) || '—'}</td>
                               <td className="sync-choice-cell">
-                                <label className="sync-radio">
-                                  <input
-                                    type="radio"
-                                    name={`choice-${f.conflict_id || f.id}`}
-                                    checked={Boolean(c && c.choice === 'db')}
-                                    onChange={() => setChoice(f.conflict_id || f.id, 'db')}
-                                    disabled={busy}
-                                  />
-                                  <span>JellyIDE</span>
-                                </label>
-                                <label className="sync-radio">
-                                  <input
-                                    type="radio"
-                                    name={`choice-${f.conflict_id || f.id}`}
-                                    checked={Boolean(c && c.choice === 'file')}
-                                    onChange={() => setChoice(f.conflict_id || f.id, 'file')}
-                                    disabled={busy}
-                                  />
-                                  <span>File</span>
-                                </label>
-                                <label className="sync-radio">
-                                  <input
-                                    type="radio"
-                                    name={`choice-${f.conflict_id || f.id}`}
-                                    checked={Boolean(c && c.choice === 'custom')}
-                                    onChange={() => setChoice(f.conflict_id || f.id, 'custom')}
-                                    disabled={busy}
-                                  />
-                                  <span>Custom</span>
-                                </label>
+                                <RadioGroup
+                                  variant="inline"
+                                  aria-label={`Value to keep for ${labelOf(f.field)}`}
+                                  value={c ? c.choice : null}
+                                  onChange={(v) => setChoice(f.conflict_id || f.id, v)}
+                                  disabled={busy}
+                                  options={CHOICES}
+                                />
                                 {c && c.choice === 'custom' && (
                                   <input
                                     className="settings-input sync-custom-input"
@@ -373,7 +358,7 @@ export default function SyncPage() {
                                   onClick={() => dismiss(f)}
                                   disabled={busy}
                                 >
-                                  ✕
+                                  <Icon name="x" />
                                 </button>
                               </td>
                             </tr>
@@ -410,22 +395,16 @@ export default function SyncPage() {
                   </p>
                 ) : (
                   <div className="sync-candidates">
-                    {m.candidates.map((c) => (
-                      <label className="sync-radio" key={c.track_id}>
-                        <input
-                          type="radio"
-                          name={`relink-${m.track_id}`}
-                          checked={relinkPick[m.track_id] === c.path}
-                          onChange={() =>
-                            setRelinkPick((prev) => ({ ...prev, [m.track_id]: c.path }))
-                          }
-                          disabled={busy}
-                        />
-                        <span>
-                          <code className="sync-path-inline">{c.path}</code>
-                        </span>
-                      </label>
-                    ))}
+                    <RadioGroup
+                      aria-label={`Relink ${m.title}`}
+                      value={relinkPick[m.track_id] || null}
+                      onChange={(v) => setRelinkPick((prev) => ({ ...prev, [m.track_id]: v }))}
+                      disabled={busy}
+                      options={m.candidates.map((c) => ({
+                        value: c.path,
+                        label: <code className="sync-path-inline">{c.path}</code>,
+                      }))}
+                    />
                   </div>
                 )}
                 <div className="sync-group-actions">
