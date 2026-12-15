@@ -309,6 +309,7 @@ func TestIndexFileMissingFileIsNoOp(t *testing.T) {
 
 func TestDetectCover(t *testing.T) {
 	s, _, lib, dir := newTestScanner(t)
+	s.freshImageAge = 0
 
 	artistID, err := lib.EnsureArtist("A")
 	if err != nil {
@@ -426,7 +427,8 @@ func makeTrackWithArt(t *testing.T, path string, withArt bool) {
 	}
 	args := []string{"-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1"}
 	if withArt {
-		// A PNG cover (not JPEG) proves the extractor re-encodes to JPEG.
+		// A PNG cover: the extractor keeps the original bytes (no
+		// re-encode), so the album cover is stored as cover.png.
 		args = append(args, "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1",
 			"-map", "0:a", "-map", "1:v", "-c:v", "png", "-frames:v", "1",
 			"-disposition:v", "attached_pic", "-id3v2_version", "3")
@@ -463,20 +465,21 @@ func TestDetectCoverFromEmbeddedArt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAlbum: %v", err)
 	}
-	if album.CoverArt != "/media/Artist/Album/cover.jpg" {
-		t.Fatalf("cover = %q, want /media/Artist/Album/cover.jpg", album.CoverArt)
+	if album.CoverArt != "/media/Artist/Album/cover.png" {
+		t.Fatalf("cover = %q, want /media/Artist/Album/cover.png", album.CoverArt)
 	}
-	data, err := os.ReadFile(filepath.Join(albumDir, "cover.jpg")) //nolint:gosec // G304 - test temp dir
+	data, err := os.ReadFile(filepath.Join(albumDir, "cover.png")) //nolint:gosec // G304 - test temp dir
 	if err != nil {
-		t.Fatalf("cover.jpg not written: %v", err)
+		t.Fatalf("cover.png not written: %v", err)
 	}
-	if ct := http.DetectContentType(data); ct != "image/jpeg" {
-		t.Fatalf("cover content type = %s, want image/jpeg", ct)
+	if ct := http.DetectContentType(data); ct != "image/png" {
+		t.Fatalf("cover content type = %s, want image/png", ct)
 	}
 }
 
 // TestDetectCoverNoEmbeddedArtTriedOnce checks that a track without art
-// leaves the cover empty and that ffmpeg is only attempted once per album.
+// leaves the cover empty, that the same unchanged file is not read again,
+// and that a changed file (re-download, re-tag) is tried again.
 func TestDetectCoverNoEmbeddedArtTriedOnce(t *testing.T) {
 	s, _, lib, dir := newTestScanner(t)
 	artistID, err := lib.EnsureArtist("Artist")
@@ -502,19 +505,101 @@ func TestDetectCoverNoEmbeddedArtTriedOnce(t *testing.T) {
 	if album.CoverArt != "" {
 		t.Fatalf("cover = %q, want empty", album.CoverArt)
 	}
-	if !s.coverTried[albumID] {
-		t.Fatalf("album not recorded as tried")
+	if len(s.coverTried) != 1 {
+		t.Fatalf("tried = %d entries, want 1", len(s.coverTried))
+	}
+	s.detectCover(albumID, albumDir, track)
+	if len(s.coverTried) != 1 {
+		t.Fatalf("tried = %d entries, want 1 (same file not re-read)", len(s.coverTried))
 	}
 
-	// Once tried, a track that now has art is not re-extracted in the
-	// same scanner lifetime (bounded ffmpeg cost per scan).
+	// The file changes (now with art): it is tried again and wins.
 	makeTrackWithArt(t, track, true)
+	future := time.Now().Add(time.Minute)
+	if err := os.Chtimes(track, future, future); err != nil {
+		t.Fatalf("chtimes: %v", err)
+	}
 	s.detectCover(albumID, albumDir, track)
 	album, err = lib.GetAlbum(albumID)
 	if err != nil {
 		t.Fatalf("GetAlbum: %v", err)
 	}
-	if album.CoverArt != "" {
-		t.Fatalf("cover = %q, want empty (already tried)", album.CoverArt)
+	if album.CoverArt == "" {
+		t.Fatal("cover empty, want the art of the changed file")
+	}
+}
+
+// TestDetectCoverIgnoresTrackThumbnails is the regression test for
+// playlist downloads without a cover: while one track downloads, yt-dlp
+// keeps "<title>.png" next to it; indexing another track at that moment
+// must not adopt that thumbnail (it is deleted right after embedding).
+func TestDetectCoverIgnoresTrackThumbnails(t *testing.T) {
+	s, _, lib, dir := newTestScanner(t)
+	s.freshImageAge = 0
+	artistID, err := lib.EnsureArtist("Artist")
+	if err != nil {
+		t.Fatalf("EnsureArtist: %v", err)
+	}
+	albumID, err := lib.EnsureAlbum(artistID, "Playlist")
+	if err != nil {
+		t.Fatalf("EnsureAlbum: %v", err)
+	}
+	albumDir := filepath.Join(dir, "Artist", "Playlist")
+	if err := os.MkdirAll(albumDir, 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	for name, body := range map[string]string{
+		"Second.png":       "thumb",
+		"Second.webm.part": "partial",
+		"Third.webp":       "thumb",
+		"Third.flac":       "audio",
+	} {
+		if err := os.WriteFile(filepath.Join(albumDir, name), []byte(body), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	first := filepath.Join(albumDir, "First.mp3")
+	makeTrackWithArt(t, first, true)
+
+	s.detectCover(albumID, albumDir, first)
+	album, err := lib.GetAlbum(albumID)
+	if err != nil {
+		t.Fatalf("GetAlbum: %v", err)
+	}
+	if album.CoverArt != "/media/Artist/Playlist/cover.png" {
+		t.Fatalf("cover = %q, want the embedded art saved as cover.png", album.CoverArt)
+	}
+}
+
+// TestDetectCoverHealsMissingFile checks that an album whose cover file
+// was deleted (the old behaviour adopted transient thumbnails) gets a new
+// cover from the embedded art on the next scan.
+func TestDetectCoverHealsMissingFile(t *testing.T) {
+	s, _, lib, dir := newTestScanner(t)
+	artistID, err := lib.EnsureArtist("Artist")
+	if err != nil {
+		t.Fatalf("EnsureArtist: %v", err)
+	}
+	albumID, err := lib.EnsureAlbum(artistID, "Healed")
+	if err != nil {
+		t.Fatalf("EnsureAlbum: %v", err)
+	}
+	if err := lib.SetAlbumCover(albumID, "/media/Artist/Healed/Gone.png"); err != nil {
+		t.Fatalf("SetAlbumCover: %v", err)
+	}
+	albumDir := filepath.Join(dir, "Artist", "Healed")
+	if err := os.MkdirAll(albumDir, 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	track := filepath.Join(albumDir, "song.mp3")
+	makeTrackWithArt(t, track, true)
+
+	s.detectCover(albumID, albumDir, track)
+	album, err := lib.GetAlbum(albumID)
+	if err != nil {
+		t.Fatalf("GetAlbum: %v", err)
+	}
+	if album.CoverArt != "/media/Artist/Healed/cover.png" {
+		t.Fatalf("cover = %q, want the stale URL replaced by cover.png", album.CoverArt)
 	}
 }

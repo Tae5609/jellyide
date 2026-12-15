@@ -408,7 +408,10 @@ func (d *Downloader) processDownload(jobID string) {
 		return
 	}
 
-	outTemplate := filepath.Join(outDir, title+".%(ext)s")
+	// The output template is a yt-dlp format string: a literal "%" in a
+	// path (e.g. a "100%" title) must be doubled, or yt-dlp mangles the
+	// name and the finished file is never found for indexing.
+	outTemplate := escapeTemplate(filepath.Join(outDir, title)) + ".%(ext)s"
 	args := buildArgs(details, outTemplate, d.GetProxy())
 
 	// The binary is resolved per job so a managed yt-dlp update takes
@@ -428,7 +431,7 @@ func (d *Downloader) processDownload(jobID string) {
 		d.setStatus(jobID, jobs.StatusCompleted, "100%", "")
 
 		// Auto-index
-		downloadedFile := strings.Replace(outTemplate, "%(ext)s", "flac", 1)
+		downloadedFile := filepath.Join(outDir, title) + ".flac"
 		if d.scanner != nil {
 			d.scanner.IndexFile(downloadedFile)
 		}
@@ -445,11 +448,14 @@ func buildArgs(details Details, outTemplate, proxy string) []string {
 		"--extract-audio",
 		"--audio-format", "flac",
 		"--embed-thumbnail",
+		// YouTube thumbnails are WebP; a JPEG embeds everywhere and is
+		// what the scanner stores as the album cover without re-encoding.
+		"--convert-thumbnails", "jpg",
 		"--embed-metadata",
 		"--parse-metadata", "title:%(artist)s",
-		"--replace-in-metadata", "artist", "^.*$", details.Artist,
+		"--replace-in-metadata", "artist", "^.*$", escapeReplacement(details.Artist),
 		"--parse-metadata", "title:%(album)s",
-		"--replace-in-metadata", "album", "^.*$", details.Album,
+		"--replace-in-metadata", "album", "^.*$", escapeReplacement(details.Album),
 		"--js-runtimes", "node",
 		"--output", outTemplate,
 		"--newline",
@@ -458,6 +464,18 @@ func buildArgs(details Details, outTemplate, proxy string) []string {
 		args = append(args, "--proxy", proxy)
 	}
 	return args
+}
+
+// escapeTemplate doubles "%" so a literal path survives yt-dlp's output
+// template formatting.
+func escapeTemplate(s string) string {
+	return strings.ReplaceAll(s, "%", "%%")
+}
+
+// escapeReplacement escapes backslashes for --replace-in-metadata, whose
+// replacement is a Python re.sub template ("\1", "\g<name>" are special).
+func escapeReplacement(s string) string {
+	return strings.ReplaceAll(s, `\`, `\\`)
 }
 
 // failOrRetry handles a yt-dlp failure: a transient failure with retry

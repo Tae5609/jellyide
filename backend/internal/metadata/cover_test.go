@@ -307,36 +307,13 @@ func skipWithoutFFmpeg(t *testing.T) {
 	}
 }
 
-func TestReencodeToJPEG(t *testing.T) {
-	skipWithoutFFmpeg(t)
-
-	t.Run("webp input becomes decodable jpeg", func(t *testing.T) {
-		out, err := reencodeToJPEG(makeWebP(t))
-		if err != nil {
-			t.Fatalf("reencodeToJPEG: %v", err)
-		}
-		if http.DetectContentType(out) != "image/jpeg" {
-			t.Fatalf("output sniffs as %s, want image/jpeg", http.DetectContentType(out))
-		}
-		if _, _, derr := image.DecodeConfig(bytes.NewReader(out)); derr != nil {
-			t.Fatalf("output does not decode: %v", derr)
-		}
-	})
-
-	t.Run("garbage input errors", func(t *testing.T) {
-		if _, err := reencodeToJPEG([]byte("definitely not an image")); err == nil {
-			t.Fatal("want an error for garbage input")
-		}
-	})
-}
-
 func TestExtractCoverArtWebPEmbedded(t *testing.T) {
 	skipWithoutFFmpeg(t)
 	svc, lib, _, stub, dir := newJobService(t)
 	albumID, trackPaths, albumDir := seedAlbumWithTracks(t, lib, dir, 2)
 
 	// The first track carries a WebP thumbnail (the common
-	// --embed-thumbnail case); it must be re-encoded to JPEG on the way to
+	// --embed-thumbnail case); it must be re-encoded to PNG on the way to
 	// the album cover.
 	stub.extractByPath[trackPaths[0]] = makeWebP(t)
 
@@ -344,16 +321,16 @@ func TestExtractCoverArtWebPEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExtractCoverArt: %v", err)
 	}
-	if coverURL != "/media/Artist/Album/cover.jpg" {
-		t.Fatalf("cover url = %q, want /media/Artist/Album/cover.jpg", coverURL)
+	if coverURL != "/media/Artist/Album/cover.png" {
+		t.Fatalf("cover url = %q, want /media/Artist/Album/cover.png", coverURL)
 	}
 	//nolint:gosec // G304 - test path under t.TempDir()
-	stored, err := os.ReadFile(filepath.Join(albumDir, "cover.jpg"))
+	stored, err := os.ReadFile(filepath.Join(albumDir, "cover.png"))
 	if err != nil {
 		t.Fatalf("read cover: %v", err)
 	}
-	if http.DetectContentType(stored) != "image/jpeg" {
-		t.Fatalf("stored cover sniffs as %s, want image/jpeg", http.DetectContentType(stored))
+	if http.DetectContentType(stored) != "image/png" {
+		t.Fatalf("stored cover sniffs as %s, want image/png", http.DetectContentType(stored))
 	}
 	if _, _, derr := image.DecodeConfig(bytes.NewReader(stored)); derr != nil {
 		t.Fatalf("stored cover does not decode: %v", derr)
