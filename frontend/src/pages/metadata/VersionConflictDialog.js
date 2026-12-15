@@ -1,4 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { RadioGroup } from '../../components/ui';
+
+const PICKS = [
+  { value: 'theirs', label: 'Theirs' },
+  { value: 'mine', label: 'Yours' },
+];
 
 // Field label lookup shared with the grid (avoids importing the whole
 // editor state just for a label).
@@ -142,26 +148,15 @@ export default function VersionConflictDialog({
                         {r.mine === null ? '∅ (cleared)' : textOf(r.mine) || '—'}
                       </td>
                       <td>
-                        <label className="sync-radio">
-                          <input
-                            type="radio"
-                            name={key}
-                            checked={pick === 'theirs'}
-                            onChange={() => setChoice(r.trackId, r.field, 'theirs')}
-                            disabled={busy}
-                          />
-                          <span>Theirs</span>
-                        </label>
-                        <label className="sync-radio">
-                          <input
-                            type="radio"
-                            name={key}
-                            checked={pick === 'mine'}
-                            onChange={() => setChoice(r.trackId, r.field, 'mine')}
-                            disabled={busy}
-                          />
-                          <span>Yours</span>
-                        </label>
+                        <RadioGroup
+                          variant="inline"
+                          aria-label={`Keep for ${r.trackTitle} ${labelOf(r.field)}`}
+                          name={key}
+                          value={pick}
+                          onChange={(v) => setChoice(r.trackId, r.field, v)}
+                          disabled={busy}
+                          options={PICKS}
+                        />
                       </td>
                     </tr>
                   );

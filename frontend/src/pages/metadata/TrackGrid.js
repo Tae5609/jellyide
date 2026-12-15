@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FIELDS, INT_MAX, currentValue, formatDuration, originalValue } from './useEditorState';
+import { Checkbox, Icon } from '../../components/ui';
 
 // SyncChip marks a track whose sync state needs attention (T16): a
 // conflict (changed outside JellyIDE) or a missing file. Clicking it goes
@@ -14,7 +15,8 @@ function SyncChip({ state, onGo }) {
         onClick={onGo}
         title="Changed outside JellyIDE — resolve on the Conflicts page"
       >
-        ⚠ Conflict
+        <Icon name="alert" size={12} />
+        Conflict
       </button>
     );
   }
@@ -333,12 +335,10 @@ export default function TrackGrid({
         <thead>
           <tr>
             <th className="th-track-idx md-th-check">
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label="Select all rows"
                 checked={allSelected}
-                onChange={handleHeaderSelectAll}
-                onClick={(e) => e.stopPropagation()}
+                onChange={(_, e) => handleHeaderSelectAll(e)}
               />
             </th>
             {cols.map(colHeader)}
@@ -356,12 +356,10 @@ export default function TrackGrid({
                 className={`md-row ${rowSelected ? 'selected' : ''} ${dirtyTracks.has(track.id) ? 'dirty' : ''}`}
               >
                 <td className="td-center-muted md-td-check">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={`Select ${track.title}`}
                     checked={rowSelected}
-                    onChange={(e) => handleCheckbox(e, track.id)}
-                    onClick={(e) => e.stopPropagation()}
+                    onChange={(_, e) => handleCheckbox(e, track.id)}
                   />
                 </td>
                 {cols.map((f) => {
@@ -490,6 +488,7 @@ export default function TrackGrid({
             onClick={onFillDown}
             title="Copy the focused cell to the selected rows (Ctrl/⌘+D)"
           >
+            <Icon name="chevronDown" size={14} />
             Fill down
           </button>
           <button
@@ -498,6 +497,7 @@ export default function TrackGrid({
             onClick={onAutoNumber}
             title="Set track numbers 1..n in the current order"
           >
+            <Icon name="list" size={14} />
             Auto-number
           </button>
           <div className="md-toolbar-right">
@@ -526,19 +526,20 @@ export default function TrackGrid({
                 onClick={() => setColMenuOpen(!colMenuOpen)}
                 aria-expanded={colMenuOpen}
               >
-                Columns ▾
+                <Icon name="list" size={14} />
+                Columns
+                <Icon name="chevronDown" size={14} />
               </button>
               {colMenuOpen && (
                 <div className="md-col-list">
                   {FIELDS.map((f) => (
-                    <label key={f.key} className="md-col-item">
-                      <input
-                        type="checkbox"
-                        checked={visibleCols.includes(f.key)}
-                        onChange={() => onToggleCol(f.key)}
-                      />
-                      {f.label}
-                    </label>
+                    <Checkbox
+                      key={f.key}
+                      className="md-col-item"
+                      checked={visibleCols.includes(f.key)}
+                      onChange={() => onToggleCol(f.key)}
+                      label={f.label}
+                    />
                   ))}
                 </div>
               )}

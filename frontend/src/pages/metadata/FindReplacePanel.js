@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import { PREVIEW_FIELDS } from './useEditorState';
+import { Icon, Select } from '../../components/ui';
+
+const OPERATIONS = [
+  { value: 'replace', label: 'Replace Text' },
+  { value: 'prefix', label: 'Add Prefix' },
+  { value: 'suffix', label: 'Add Suffix' },
+  { value: 'regex', label: 'Regex Replace' },
+];
 
 // FindReplacePanel runs the existing replace / prefix / suffix / regex
 // operations on any text field. Operations are previewed server-side
@@ -40,21 +48,18 @@ export default function FindReplacePanel({ trackIds, analysis, onPreview, onNoti
 
   return (
     <section className="bulk-section">
-      <h3 className="bulk-heading">Find &amp; Replace</h3>
+      <h3 className="bulk-heading">
+        <Icon name="search" size={15} />
+        Find &amp; Replace
+      </h3>
       <div className="bulk-edit-form">
-        <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Field">
-          {PREVIEW_FIELDS.map((f) => (
-            <option key={f.key} value={f.key}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <select value={action} onChange={(e) => setAction(e.target.value)} aria-label="Operation">
-          <option value="replace">Replace Text</option>
-          <option value="prefix">Add Prefix</option>
-          <option value="suffix">Add Suffix</option>
-          <option value="regex">Regex Replace</option>
-        </select>
+        <Select
+          aria-label="Field"
+          value={field}
+          onChange={setField}
+          options={PREVIEW_FIELDS.map((f) => ({ value: f.key, label: f.label }))}
+        />
+        <Select aria-label="Operation" value={action} onChange={setAction} options={OPERATIONS} />
         {needsTarget && (
           <input
             id="find-replace-target"
@@ -70,12 +75,16 @@ export default function FindReplacePanel({ trackIds, analysis, onPreview, onNoti
           onClick={() => run()}
           disabled={busy || trackIds.length === 0}
         >
+          <Icon name="replace" />
           {busy ? 'Running…' : 'Run Transformation'}
         </button>
       </div>
 
       <div className="cleanup-section">
-        <h3 className="cleanup-heading">Cleanup Suggestions</h3>
+        <h3 className="cleanup-heading">
+          <Icon name="sparkles" size={15} />
+          Cleanup Suggestions
+        </h3>
 
         {!analysis ? (
           <p className="bulk-analyzing">Analyzing album patterns...</p>
@@ -91,6 +100,7 @@ export default function FindReplacePanel({ trackIds, analysis, onPreview, onNoti
                   onClick={() => runSuggestion(p.text)}
                   disabled={busy}
                 >
+                  <Icon name="trash" size={14} />
                   Remove this pattern
                 </button>
               </div>

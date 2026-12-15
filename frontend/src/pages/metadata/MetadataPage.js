@@ -25,6 +25,7 @@ import LookupDialog from './LookupDialog';
 import HistoryDrawer from './HistoryDrawer';
 import VersionConflictDialog from './VersionConflictDialog';
 import useShortcuts from './useShortcuts';
+import { Icon, Select } from '../../components/ui';
 
 // collectFlagged pulls the per-track conflict entries out of a finished
 // apply job's details (version_conflict = the optimistic lock fired at run
@@ -63,6 +64,12 @@ function loadColumns() {
     return ALL_COLS;
   }
 }
+
+const COLLISION_OPTIONS = [
+  { value: 'suffix', label: 'Add a number (file keeps a copy name)' },
+  { value: 'skip', label: 'Skip the rename (keep the file name)' },
+  { value: 'replace', label: 'Replace the file (old one goes to trash)' },
+];
 
 const SHORTCUTS = [
   ['Ctrl/⌘+S', 'Review & apply pending changes'],
@@ -611,7 +618,8 @@ export default function MetadataPage() {
       {/* Header */}
       <div className="metadata-header">
         <button className="btn-secondary" onClick={() => navigate(`/library/${artistId}`)}>
-          ← Back
+          <Icon name="chevronLeft" />
+          Back
         </button>
         <div className="metadata-header-main">
           {isEditingAlbum ? (
@@ -624,9 +632,11 @@ export default function MetadataPage() {
                 onKeyDown={(e) => e.key === 'Enter' && handleRenameAlbum()}
               />
               <button className="btn-primary btn-sm" onClick={handleRenameAlbum}>
+                <Icon name="check" size={14} />
                 Save
               </button>
               <button className="btn-secondary btn-sm" onClick={() => setIsEditingAlbum(false)}>
+                <Icon name="x" size={14} />
                 Cancel
               </button>
             </div>
@@ -637,7 +647,7 @@ export default function MetadataPage() {
               title="Click to rename album"
             >
               {album?.title}
-              <span style={{ fontSize: 12, opacity: 0.5 }}>✎</span>
+              <Icon name="edit" size={14} className="album-title-edit-icon" />
             </h2>
           )}
           <p className="metadata-sub">
@@ -646,18 +656,16 @@ export default function MetadataPage() {
         </div>
         <div className="metadata-actions">
           {coverBusy && <span className="md-busy">Setting cover art…</span>}
-          <button
-            type="button"
-            className="btn-secondary desktop-only"
-            onClick={() => setHelpOpen(true)}
-          >
-            Keyboard shortcuts
-          </button>
+          <span className="shortcut-hint desktop-only">
+            <Icon name="keyboard" size={14} />
+            Press <span className="kbd">?</span> for shortcuts
+          </span>
           <button
             type="button"
             className="btn-secondary desktop-only"
             onClick={() => setHistoryOpen(true)}
           >
+            <Icon name="history" />
             History
           </button>
           <button
@@ -665,6 +673,7 @@ export default function MetadataPage() {
             className="btn-secondary desktop-only"
             onClick={() => setLookupOpen(true)}
           >
+            <Icon name="search" />
             Lookup
           </button>
           <button
@@ -673,6 +682,7 @@ export default function MetadataPage() {
             style={{ color: 'var(--danger)', borderColor: 'rgba(239,68,68,0.2)' }}
             onClick={handleDeleteAlbum}
           >
+            <Icon name="trash" />
             Delete Album
           </button>
           <button
@@ -681,6 +691,7 @@ export default function MetadataPage() {
             onClick={openReview}
             disabled={pc === 0 || applying}
           >
+            <Icon name="check" />
             {applying ? 'Applying…' : `Review & apply (${pc})`}
           </button>
         </div>
@@ -734,7 +745,9 @@ export default function MetadataPage() {
             onClick={() => setToolsOpen(!toolsOpen)}
             aria-expanded={toolsOpen}
           >
-            Tools ▴
+            <Icon name="sparkles" />
+            Tools
+            <Icon name="chevronDown" size={14} />
           </button>
           {toolsOpen && (
             <div className="md-tools-menu">
@@ -789,7 +802,7 @@ export default function MetadataPage() {
                 onClick={() => setMobilePanel(null)}
                 aria-label="Close panel"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
             <div className="dialog-body md-mobile-body">
@@ -835,7 +848,7 @@ export default function MetadataPage() {
                 onClick={() => setReviewOpen(false)}
                 aria-label="Close review"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
             <div className="dialog-body">
@@ -874,24 +887,20 @@ export default function MetadataPage() {
                             {r.existing_name || r.target_path}
                           </td>
                           <td>
-                            <select
-                              className="settings-input collision-select"
+                            <Select
+                              size="sm"
+                              className="collision-select"
                               value={collisionChoices[r.track_id] || 'suffix'}
-                              onChange={(e) =>
+                              onChange={(v) =>
                                 setCollisionChoices((prev) => ({
                                   ...prev,
-                                  [r.track_id]: e.target.value,
+                                  [r.track_id]: v,
                                 }))
                               }
                               disabled={applying}
                               aria-label={`Rename collision for ${titleOf(r.track_id)}`}
-                            >
-                              <option value="suffix">Add a number (file keeps a copy name)</option>
-                              <option value="skip">Skip the rename (keep the file name)</option>
-                              <option value="replace">
-                                Replace the file (old one goes to trash)
-                              </option>
-                            </select>
+                              options={COLLISION_OPTIONS}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -966,7 +975,7 @@ export default function MetadataPage() {
                 onClick={() => setHelpOpen(false)}
                 aria-label="Close help"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
             <div className="dialog-body">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
+import { Icon } from '../components/ui';
 
 const SCAN_POLL_MS = 2000;
 const SCAN_TERMINAL = ['completed', 'failed'];
@@ -138,11 +139,12 @@ export default function Library() {
         <div className="artist-list-head">
           <h3 className="artist-list-title">Artists</h3>
           <button
-            className="btn-secondary"
-            style={{ padding: '4px 8px', fontSize: 10, fontWeight: 700 }}
+            className="btn-secondary btn-compact"
             onClick={triggerScan}
             disabled={scanning}
+            title="Rescan the music library"
           >
+            <Icon name="scan" size={14} className={scanning ? 'spin' : ''} />
             {scanning ? '...' : 'SCAN'}
           </button>
         </div>

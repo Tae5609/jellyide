@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
+import { Icon } from '../components/ui';
 
 // Errors longer than this are shown truncated with a "details" expander.
 const ERROR_TRUNCATE_AT = 80;
@@ -177,6 +178,7 @@ export default function Jobs() {
         disabled={busy}
       >
         {busy && <span className="spinner" aria-hidden="true" />}
+        {!busy && <Icon name="rotateCcw" size={14} />}
         {busy ? 'Retrying…' : 'Retry'}
       </button>
     );
@@ -198,10 +200,12 @@ export default function Jobs() {
               disabled={retryingAll}
             >
               {retryingAll && <span className="spinner" aria-hidden="true" />}
+              {!retryingAll && <Icon name="rotateCcw" />}
               {retryingAll ? 'Retrying…' : `Retry all failed (${failedDownloadCount})`}
             </button>
           )}
           <button className="btn-secondary" onClick={clearJobs}>
+            <Icon name="trash" />
             Clear Completed
           </button>
         </div>

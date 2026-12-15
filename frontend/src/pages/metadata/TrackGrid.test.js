@@ -226,9 +226,9 @@ describe('TrackGrid sync chips', () => {
 
     // The table and the mobile cards both render (CSS hides one), so the
     // chip appears twice.
-    const chips = screen.getAllByRole('button', { name: /^⚠ conflict$/i });
+    const chips = screen.getAllByRole('button', { name: /^conflict$/i });
     expect(chips).toHaveLength(2);
-    expect(chips[0]).toHaveTextContent('⚠ Conflict');
+    expect(chips[0]).toHaveTextContent('Conflict');
     expect(screen.queryAllByRole('button', { name: /^missing$/i })).toHaveLength(0);
 
     await user.click(chips[0]);
