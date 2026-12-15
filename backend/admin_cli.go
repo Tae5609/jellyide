@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -30,7 +29,7 @@ const adminActorCLI = "cli"
 // adminUsage is the top-level help for the recovery CLI.
 const adminUsage = `Usage: server admin <command> [flags]
 
-Operates directly on the JellyIDE database (DOWNLOAD_DIR/jellyide.db) and
+Operates directly on the JellyIDE database (DATA_DIR/jellyide.db) and
 works while the server is running (SQLite WAL).
 
 Commands:
@@ -84,11 +83,11 @@ func runAdmin(args []string, stdin io.Reader, stdout io.Writer) int {
 // newAdminService opens the database using the same path resolution as
 // main and builds the auth service the CLI operates through.
 func newAdminService() (*auth.Service, func(), error) {
-	downloadDir := getEnv("DOWNLOAD_DIR", "/mnt/media/music")
-	if err := os.MkdirAll(downloadDir, 0o755); err != nil { //nolint:gosec // G301 - shared media library dir, same as the server
-		return nil, nil, fmt.Errorf("create download dir: %w", err)
+	paths, err := resolvePaths()
+	if err != nil {
+		return nil, nil, err
 	}
-	database, err := db.NewDB(filepath.Join(downloadDir, "jellyide.db"))
+	database, err := db.NewDB(paths.DB)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open database: %w", err)
 	}
