@@ -42,7 +42,7 @@ func flacFile(pictures ...[]byte) []byte {
 		if last {
 			h |= 0x80
 		}
-		n := len(body)
+		n := uint32(len(body)) //nolint:gosec // test fixture bodies are tiny
 		b.Write([]byte{h, byte(n >> 16), byte(n >> 8), byte(n)})
 		b.Write(body)
 	}
