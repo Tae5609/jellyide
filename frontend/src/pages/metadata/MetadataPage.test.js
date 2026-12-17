@@ -518,3 +518,30 @@ describe('MetadataPage T16 apply flow', () => {
     expect(screen.queryByRole('dialog', { name: 'Version conflict' })).not.toBeInTheDocument();
   });
 });
+
+describe('MetadataPage album rename', () => {
+  beforeEach(() => {
+    mockApi();
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('Save stays disabled until the title actually changes', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /Blue Train/ }));
+
+    const save = screen.getByRole('button', { name: 'Save album title' });
+    expect(save).toBeDisabled();
+
+    const input = screen.getByRole('textbox', { name: 'Album title' });
+    await user.type(input, ' Remaster');
+    expect(save).toBeEnabled();
+
+    await user.clear(input);
+    expect(save).toBeDisabled();
+  });
+});
