@@ -1589,6 +1589,23 @@ tr:hover td {
 .modal-title {
   margin: 0 0 12px 0;
   font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-error {
+  border-top: 3px solid var(--danger);
+}
+
+.modal-title-icon {
+  color: var(--danger);
+  flex: none;
+}
+
+.modal-error .modal-message {
+  color: var(--text-main);
+  overflow-wrap: anywhere;
 }
 
 .modal-message {
