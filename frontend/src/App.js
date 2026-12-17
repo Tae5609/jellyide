@@ -29,7 +29,6 @@ import Setup from './pages/Setup';
 const IconDownload = () => <Icon name="download" size={18} />;
 const IconLibrary = () => <Icon name="library" size={18} />;
 const IconJobs = () => <Icon name="clock" size={18} />;
-const IconProfile = () => <Icon name="user" size={18} />;
 const IconSync = () => <Icon name="alert" size={18} />;
 const IconMenu = () => <Icon name="menu" size={22} />;
 const getPageTitle = (pathname) => {
@@ -261,33 +260,29 @@ function Shell() {
           <hr className="sidebar-divider" />
           {showUser && (
             <div className="sidebar-user">
-              <div className="sidebar-user-row">
+              <NavLink
+                to="/profile"
+                title="Profile"
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => `sidebar-user-link ${isActive ? 'active' : ''}`}
+              >
                 <span className="sidebar-avatar" aria-hidden="true">
                   {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
                 </span>
-                <div className="sidebar-user-name" title={user.username}>
-                  {user.display_name || user.username}
-                </div>
-              </div>
+                <span className="sidebar-user-name">{user.display_name || user.username}</span>
+                <span className="sr-only">(profile)</span>
+              </NavLink>
               <button
                 type="button"
-                className="btn-secondary sidebar-logout"
+                className="sidebar-logout"
                 title="Logout"
+                aria-label="Logout"
                 onClick={() => logout()}
               >
-                <Icon name="logout" size={16} />
-                <span className="nav-label">Logout</span>
+                <Icon name="logout" size={18} />
               </button>
             </div>
           )}
-          <NavLink
-            to="/profile"
-            title="Profile"
-            onClick={() => setDrawerOpen(false)}
-            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-          >
-            <IconProfile /> <span className="nav-label">Profile</span>
-          </NavLink>
         </div>
       </aside>
 

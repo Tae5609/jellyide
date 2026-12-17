@@ -1442,24 +1442,57 @@ textarea:focus {
 
 .sidebar-user {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px 12px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 12px;
+}
+
+.sidebar-user-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.sidebar-user-link:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.sidebar-user-link.active {
+  background-color: var(--bg-hover);
+  color: var(--accent);
 }
 
 .sidebar-user-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sidebar-logout {
-  width: 100%;
-  font-size: 13px;
-  padding: 8px 12px;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sidebar-logout:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-main);
 }
 
 /* Tables */
@@ -1711,7 +1744,7 @@ tr:hover td {
   }
 
   .sidebar-user {
-    align-items: center;
+    flex-direction: column;
     padding: 0 0 8px;
   }
 
@@ -1719,10 +1752,9 @@ tr:hover td {
     display: none;
   }
 
-  .sidebar-logout {
-    width: auto;
-    padding: 8px 0;
-    font-size: 11px;
+  .sidebar-user-link {
+    flex: none;
+    padding: 4px;
   }
 }
 
@@ -3580,11 +3612,6 @@ tr:hover td {
   align-items: center;
   justify-content: center;
   gap: 8px;
-}
-@media (min-width: 769px) and (max-width: 1024px) {
-  .sidebar-logout {
-    padding: 8px;
-  }
 }
 .btn-compact {
   display: inline-flex;
