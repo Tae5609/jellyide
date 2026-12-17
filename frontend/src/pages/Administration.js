@@ -1,70 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useModal } from '../components/ModalContext';
 import { apiFetch } from '../api';
-import { useAuth } from '../auth/AuthContext';
 import { Icon, Select, Checkbox, Switch, RadioGroup, Slider } from '../components/ui';
+import { CardHead, Message, fmtDate, readError } from '../components/SettingsParts';
+import AdminTabs from '../components/AdminTabs';
 
-// readError returns the JSON {error} of a failed response, or fallback.
-async function readError(res, fallback) {
-  try {
-    const data = await res.json();
-    if (data && data.error) return data.error;
-  } catch (_) {
-    // Non-JSON error body; keep the fallback.
-  }
-  return fallback;
-}
-
-// CardHead is the icon + title + subtitle header every settings card uses.
-function CardHead({ icon, title, subtitle, aside }) {
-  return (
-    <div className="card-head">
-      <span className="card-head-icon" aria-hidden="true">
-        <Icon name={icon} size={18} />
-      </span>
-      <div className="card-head-text">
-        <h2 className="card-head-title settings-card-title">{title}</h2>
-        {subtitle && <p className="card-head-subtitle">{subtitle}</p>}
-      </div>
-      {aside && <div className="card-head-aside">{aside}</div>}
-    </div>
-  );
-}
-
-// Message is an inline success/error/warning line with a matching icon.
-function Message({ msg }) {
-  if (!msg) return null;
-  const icon = { success: 'checkCircle', error: 'xCircle', warning: 'alert' }[msg.type] || 'info';
-  return (
-    <p className={`settings-msg ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>
-      <Icon name={icon} size={15} />
-      <span>{msg.text}</span>
-    </p>
-  );
-}
-
-const fmtDate = (s) => (s ? new Date(s).toLocaleString() : 'Never');
-
-export default function Settings() {
-  const { user, providers } = useAuth();
-  // With auth disabled the anonymous superuser is an admin, like the
-  // backend treats it.
-  const isAdmin = (providers && providers.enabled === false) || (user && user.is_admin);
-
+// Administration holds everything only an admin can change: platform
+// behavior, updates and (on the Users tab) accounts. Per-user options
+// live on the Profile page.
+export default function Administration() {
   return (
     <div className="page-container fade-in-up">
       <div className="page-header">
-        <h1 className="page-title">Settings</h1>
-        <p className="page-subtitle">Configure platform behavior</p>
+        <h1 className="page-title">Administration</h1>
+        <p className="page-subtitle">Manage the platform and its users</p>
       </div>
+      <AdminTabs />
 
       <div className="settings-grid">
-        <DownloadsCard isAdmin={isAdmin} />
-        {user && user.provider === 'local' && <ChangePasswordCard />}
-        {isAdmin && <AppUpdateCard />}
-        {isAdmin && <YtDlpCard />}
-        {isAdmin && <RegistrationCard />}
-        {isAdmin && <SyncPolicyCard />}
+        <DownloadsCard />
+        <RegistrationCard />
+        <SyncPolicyCard />
+        <AppUpdateCard />
+        <YtDlpCard />
       </div>
     </div>
   );
@@ -75,7 +33,7 @@ export default function Settings() {
 const LIMIT_MIN = 1;
 const LIMIT_MAX = 10;
 
-function DownloadsCard({ isAdmin }) {
+function DownloadsCard() {
   const { showAlert } = useModal();
   const [limit, setLimit] = useState(2);
   const [proxy, setProxy] = useState('');
@@ -137,7 +95,6 @@ function DownloadsCard({ isAdmin }) {
           max={Math.max(LIMIT_MAX, limit)}
           value={limit}
           onChange={setLimit}
-          disabled={!isAdmin}
           marks
         />
         <p className="settings-hint">Number of simultaneous YouTube downloads.</p>
@@ -154,21 +111,14 @@ function DownloadsCard({ isAdmin }) {
           placeholder="http://user:pass@host:port"
           value={proxy}
           onChange={(e) => setProxy(e.target.value)}
-          disabled={!isAdmin}
         />
         <p className="settings-hint">Useful for bypassing regional YouTube blocks.</p>
       </div>
 
-      {isAdmin ? (
-        <button className="btn-primary settings-save" onClick={save} disabled={saving || !dirty}>
-          <Icon name="save" />
-          {saving ? 'Saving...' : 'Save Configuration'}
-        </button>
-      ) : (
-        <p className="settings-hint">
-          Only administrators can modify download concurrency and proxy settings.
-        </p>
-      )}
+      <button className="btn-primary settings-save" onClick={save} disabled={saving || !dirty}>
+        <Icon name="save" />
+        {saving ? 'Saving...' : 'Save Configuration'}
+      </button>
     </div>
   );
 }
@@ -354,109 +304,6 @@ function RegistrationCard() {
           </button>
         </>
       )}
-    </div>
-  );
-}
-
-function ChangePasswordCard() {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState(null);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setMsg(null);
-    if (!current) {
-      setMsg({ type: 'error', text: 'Enter your current password.' });
-      return;
-    }
-    if (next.length < 8) {
-      setMsg({ type: 'error', text: 'New password must be at least 8 characters.' });
-      return;
-    }
-    if (next !== confirm) {
-      setMsg({ type: 'error', text: 'New passwords do not match.' });
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await apiFetch('/auth/password', {
-        method: 'POST',
-        body: JSON.stringify({
-          current_password: current,
-          new_password: next,
-        }),
-      });
-      if (res.ok) {
-        setMsg({ type: 'success', text: 'Password changed successfully.' });
-        setCurrent('');
-        setNext('');
-        setConfirm('');
-      } else {
-        setMsg({ type: 'error', text: await readError(res, 'Failed to change password.') });
-      }
-    } catch (err) {
-      setMsg({ type: 'error', text: err.message });
-    }
-    setSaving(false);
-  };
-
-  return (
-    <div className="card settings-card">
-      <CardHead icon="key" title="Change password" subtitle="For your local account" />
-      <form onSubmit={submit}>
-        <Message msg={msg} />
-        <div className="settings-field">
-          <label className="settings-label" htmlFor="pw-current">
-            Current password
-          </label>
-          <input
-            id="pw-current"
-            className="settings-input"
-            type="password"
-            autoComplete="current-password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-          />
-        </div>
-        <div className="settings-field">
-          <label className="settings-label" htmlFor="pw-new">
-            New password
-          </label>
-          <input
-            id="pw-new"
-            className="settings-input"
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-          />
-          <p className="settings-hint">At least 8 characters.</p>
-        </div>
-        <div className="settings-field">
-          <label className="settings-label" htmlFor="pw-confirm">
-            Confirm new password
-          </label>
-          <input
-            id="pw-confirm"
-            className="settings-input"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-          />
-        </div>
-        <button
-          className="btn-primary settings-save"
-          type="submit"
-          disabled={saving || !current || !next || !confirm}
-        >
-          <Icon name="key" />
-          {saving ? 'Saving...' : 'Change Password'}
-        </button>
-      </form>
     </div>
   );
 }

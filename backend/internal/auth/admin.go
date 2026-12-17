@@ -135,6 +135,19 @@ func (s *Service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Nobody may remove their own admin rights or disable themselves: ask
+	// another admin. (The last-admin rule above reports first.)
+	if caller := UserFromContext(r.Context()); caller != nil && caller.ID == id {
+		if patch.IsAdmin != nil && !*patch.IsAdmin {
+			writeJSONError(w, http.StatusBadRequest, "cannot remove your own admin rights")
+			return
+		}
+		if patch.Status != nil && *patch.Status != UserStatusActive {
+			writeJSONError(w, http.StatusBadRequest, "cannot disable your own account")
+			return
+		}
+	}
+
 	p := UserPatch{
 		IsAdmin:     patch.IsAdmin,
 		Status:      patch.Status,

@@ -1,8 +1,9 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { ModalProvider } from '../components/ModalContext';
 import { AuthProvider } from '../auth/AuthContext';
-import Settings from './Settings';
+import Administration from './Administration';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,7 +98,7 @@ function mockFetch({ isAdmin = true, ytdlpUpdating = null } = {}) {
   });
 }
 
-async function renderSettings(opts = {}) {
+async function renderAdmin(opts = {}) {
   const fetchImpl = mockFetch(opts);
   global.fetch = fetchImpl;
   const container = document.createElement('div');
@@ -105,11 +106,13 @@ async function renderSettings(opts = {}) {
   const root = createRoot(container);
   await act(async () => {
     root.render(
-      <ModalProvider>
-        <AuthProvider>
-          <Settings />
-        </AuthProvider>
-      </ModalProvider>,
+      <MemoryRouter>
+        <ModalProvider>
+          <AuthProvider>
+            <Administration />
+          </AuthProvider>
+        </ModalProvider>
+      </MemoryRouter>,
     );
   });
   return {
@@ -144,13 +147,13 @@ const postConfigCalls = (fetchMock) =>
     ([url, opts]) => url === '/api/config' && opts && opts.method === 'POST',
   );
 
-describe('Settings concurrent limit slider', () => {
+describe('Administration concurrent limit slider', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   test('the slider shows the loaded limit and stays within 1..10', async () => {
-    const { container, unmount } = await renderSettings();
+    const { container, unmount } = await renderAdmin();
     const slider = limitSlider(container);
     expect(slider.getAttribute('aria-valuenow')).toBe('2');
     expect(slider.getAttribute('aria-valuemin')).toBe('1');
@@ -166,7 +169,7 @@ describe('Settings concurrent limit slider', () => {
   });
 
   test('Save Configuration is disabled until a setting changes', async () => {
-    const { container, unmount } = await renderSettings();
+    const { container, unmount } = await renderAdmin();
     expect(saveButton(container).disabled).toBe(true);
     const slider = limitSlider(container);
     pressKey(slider, 'ArrowRight');
@@ -177,7 +180,7 @@ describe('Settings concurrent limit slider', () => {
   });
 
   test('a valid limit is saved as a number', async () => {
-    const { fetchImpl, container, unmount } = await renderSettings();
+    const { fetchImpl, container, unmount } = await renderAdmin();
 
     const slider = limitSlider(container);
     pressKey(slider, 'ArrowRight');
@@ -199,25 +202,13 @@ describe('Settings concurrent limit slider', () => {
   });
 });
 
-describe('Settings admin controls and yt-dlp card', () => {
+describe('Administration admin controls and yt-dlp card', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  test('non-admin cannot see save button or yt-dlp card', async () => {
-    const { container, unmount } = await renderSettings({ isAdmin: false });
-
-    // Non-admin sees read-only inputs without Save button
-    expect(saveButton(container)).toBeUndefined();
-    expect(limitSlider(container).getAttribute('aria-disabled')).toBe('true');
-
-    // yt-dlp card is hidden from non-admin
-    expect(container.querySelector('[data-testid="ytdlp-card"]')).toBeNull();
-    await unmount();
-  });
-
   test('admin sees yt-dlp card with version info and update controls', async () => {
-    const { fetchImpl, container, unmount } = await renderSettings({ isAdmin: true });
+    const { fetchImpl, container, unmount } = await renderAdmin({ isAdmin: true });
 
     // Admin sees Save button and enabled inputs
     expect(saveButton(container)).toBeDefined();
@@ -253,7 +244,7 @@ describe('Settings admin controls and yt-dlp card', () => {
       // Status sequence for GET /api/admin/ytdlp: the mount load is idle,
       // the post-update reload and the first poll still report an update
       // in flight, and the second poll finishes it.
-      const { fetchImpl, container, unmount } = await renderSettings({
+      const { fetchImpl, container, unmount } = await renderAdmin({
         isAdmin: true,
         ytdlpUpdating: [false, true, true, false],
       });
@@ -311,7 +302,7 @@ describe('Settings admin controls and yt-dlp card', () => {
   });
 
   test('roll back: the confirm modal gates the rollback POST', async () => {
-    const { fetchImpl, container, unmount } = await renderSettings();
+    const { fetchImpl, container, unmount } = await renderAdmin();
 
     const card = container.querySelector('[data-testid="ytdlp-card"]');
     const rollbackBtn = Array.from(card.querySelectorAll('button')).find(
@@ -411,18 +402,20 @@ function mockFetchAdmin(isAdmin, syncPolicy) {
   });
 }
 
-async function renderSettingsWith(fetchImpl) {
+async function renderAdminWith(fetchImpl) {
   global.fetch = fetchImpl;
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => {
     root.render(
-      <ModalProvider>
-        <AuthProvider>
-          <Settings />
-        </AuthProvider>
-      </ModalProvider>,
+      <MemoryRouter>
+        <ModalProvider>
+          <AuthProvider>
+            <Administration />
+          </AuthProvider>
+        </ModalProvider>
+      </MemoryRouter>,
     );
   });
   return {
@@ -436,14 +429,14 @@ const syncPolicyCalls = (fetchMock) =>
     ([url, opts]) => url === '/api/admin/settings/sync' && opts && opts.method === 'PUT',
   );
 
-describe('Settings sync policy card', () => {
+describe('Administration sync policy card', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   test('an admin can change the policy via PUT /admin/settings/sync', async () => {
     const fetchImpl = mockFetchAdmin(true, 'ask');
-    const { container, unmount } = await renderSettingsWith(fetchImpl);
+    const { container, unmount } = await renderAdminWith(fetchImpl);
 
     // The card is present for admins, with the loaded policy selected.
     expect(container.textContent).toContain('Sync conflicts');
@@ -468,17 +461,6 @@ describe('Settings sync policy card', () => {
     expect(calls).toHaveLength(1);
     expect(JSON.parse(calls[0][1].body)).toEqual({ policy: 'file_wins' });
     expect(container.textContent).toContain('Sync policy updated.');
-    await unmount();
-  });
-
-  test('the card is hidden for non-admins', async () => {
-    const fetchImpl = mockFetchAdmin(false, 'ask');
-    const { container, unmount } = await renderSettingsWith(fetchImpl);
-
-    // Give the (absent) card a tick to appear, then assert it is not there.
-    await act(async () => {});
-    expect(container.textContent).not.toContain('Sync conflicts');
-    expect(syncPolicyCalls(fetchImpl)).toHaveLength(0);
     await unmount();
   });
 });
@@ -522,11 +504,13 @@ async function renderWith(fetchImpl) {
   const root = createRoot(container);
   await act(async () => {
     root.render(
-      <ModalProvider>
-        <AuthProvider>
-          <Settings />
-        </AuthProvider>
-      </ModalProvider>,
+      <MemoryRouter>
+        <ModalProvider>
+          <AuthProvider>
+            <Administration />
+          </AuthProvider>
+        </ModalProvider>
+      </MemoryRouter>,
     );
   });
   return { container, unmount: () => act(async () => root.unmount()) };
@@ -535,7 +519,7 @@ async function renderWith(fetchImpl) {
 const buttonByText = (root, text) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text);
 
-describe('Settings JellyIDE update card', () => {
+describe('Administration JellyIDE update card', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });

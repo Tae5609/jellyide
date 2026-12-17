@@ -4,9 +4,9 @@ import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
 import { Icon } from './ui';
 
-const IconUsers = () => <Icon name="users" size={18} />;
+const IconAdmin = () => <Icon name="settings" size={18} />;
 
-// Sidebar link to the admin-only Users page, with a badge showing how many
+// Sidebar link to the admin-only Administration area, with a badge showing how many
 // accounts are waiting for approval. The count is refetched whenever the
 // visible route changes.
 export default function UsersNavLink({ onClick }) {
@@ -42,12 +42,12 @@ export default function UsersNavLink({ onClick }) {
 
   return (
     <NavLink
-      to="/admin/users"
-      title="Users"
+      to="/admin"
+      title="Administration"
       onClick={onClick}
       className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
     >
-      <IconUsers /> <span className="nav-label">Users</span>
+      <IconAdmin /> <span className="nav-label">Administration</span>
       {pending > 0 && <span className="nav-badge">{pending}</span>}
     </NavLink>
   );

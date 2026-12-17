@@ -14,7 +14,8 @@ import Downloads from './pages/Downloads';
 import Library from './pages/Library';
 import Metadata from './pages/metadata/MetadataPage';
 import Jobs from './pages/Jobs';
-import Settings from './pages/Settings';
+import Administration from './pages/Administration';
+import Profile from './pages/Profile';
 import SyncPage from './pages/SyncPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -28,15 +29,16 @@ import Setup from './pages/Setup';
 const IconDownload = () => <Icon name="download" size={18} />;
 const IconLibrary = () => <Icon name="library" size={18} />;
 const IconJobs = () => <Icon name="clock" size={18} />;
-const IconSettings = () => <Icon name="settings" size={18} />;
+const IconProfile = () => <Icon name="user" size={18} />;
 const IconSync = () => <Icon name="alert" size={18} />;
 const IconMenu = () => <Icon name="menu" size={22} />;
 const getPageTitle = (pathname) => {
   if (pathname === '/downloads') return 'Downloads';
   if (pathname === '/jobs') return 'Jobs';
   if (pathname === '/sync') return 'Conflicts';
-  if (pathname === '/settings') return 'Settings';
+  if (pathname === '/profile') return 'Profile';
   if (pathname === '/admin/users') return 'Users';
+  if (pathname.startsWith('/admin')) return 'Administration';
   if (pathname.startsWith('/library')) return 'Library';
   return 'JellyIDE';
 };
@@ -127,7 +129,7 @@ function AdminGuard({ children }) {
   return children;
 }
 
-// Global "g then <key>" navigation (downloads / library / jobs / settings).
+// Global "g then <key>" navigation (downloads / library / jobs / profile / admin).
 // Ignored while typing in a field; the second key must follow within a
 // second.
 function useGlobalGoto() {
@@ -151,7 +153,7 @@ function useGlobalGoto() {
       if (pendingRef.current) {
         pendingRef.current = false;
         if (timerRef.current) clearTimeout(timerRef.current);
-        const targets = { d: '/downloads', l: '/library', j: '/jobs', s: '/settings' };
+        const targets = { d: '/downloads', l: '/library', j: '/jobs', p: '/profile', a: '/admin' };
         if (targets[key]) navigate(targets[key]);
         return;
       }
@@ -279,12 +281,12 @@ function Shell() {
             </div>
           )}
           <NavLink
-            to="/settings"
-            title="Settings"
+            to="/profile"
+            title="Profile"
             onClick={() => setDrawerOpen(false)}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
-            <IconSettings /> <span className="nav-label">Settings</span>
+            <IconProfile /> <span className="nav-label">Profile</span>
           </NavLink>
         </div>
       </aside>
@@ -303,6 +305,14 @@ function Shell() {
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/sync" element={<SyncPage />} />
           <Route
+            path="/admin"
+            element={
+              <AdminGuard>
+                <Administration />
+              </AdminGuard>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
               <AdminGuard>
@@ -310,7 +320,8 @@ function Shell() {
               </AdminGuard>
             }
           />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Navigate to="/profile" replace />} />
         </Routes>
       </main>
     </div>

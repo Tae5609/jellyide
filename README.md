@@ -108,7 +108,7 @@ Download from YouTube, tag like a pro, and keep a perfectly organized collection
 <td width="50%"><img src="docs/images/jobs.png" alt="Jobs dashboard"><p align="center"><sub><b>Jobs</b>: every background task, with retry</sub></p></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/settings.png" alt="Settings with the yt-dlp admin card"><p align="center"><sub><b>Settings</b>: managed yt-dlp and sync policy</sub></p></td>
+<td width="50%"><img src="docs/images/settings.png" alt="Administration with the yt-dlp card"><p align="center"><sub><b>Administration</b>: managed yt-dlp and sync policy</sub></p></td>
 <td width="50%"><img src="docs/images/users.png" alt="Users admin page"><p align="center"><sub><b>Users</b>: roles, approval, password reset</sub></p></td>
 </tr>
 <tr>

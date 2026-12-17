@@ -799,7 +799,20 @@ func TestLastAdminProtections(t *testing.T) {
 	}
 	secondToken := adminSession(t, h, "second-admin", "password-123")
 
-	if rec := patch(map[string]interface{}{"is_admin": false}); rec.Code != http.StatusOK {
+	// Even with a second admin, nobody may demote or disable themselves.
+	rec = patch(map[string]interface{}{"is_admin": false})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("self-demote: got %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	if msg := decodeBody(t, patch(map[string]interface{}{"is_admin": false}))["error"]; msg != "cannot remove your own admin rights" {
+		t.Fatalf("self-demote error = %v", msg)
+	}
+	if rec := patch(map[string]string{"status": UserStatusDisabled}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("self-disable: got %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	// The other admin can demote them.
+	if rec := doReq(t, h, http.MethodPatch, "/api/admin/users/"+adminUser.ID,
+		map[string]interface{}{"is_admin": false}, sessionHeader(t, secondToken, true)); rec.Code != http.StatusOK {
 		t.Fatalf("demote with a second admin: got %d, want 200: %s", rec.Code, rec.Body.String())
 	}
 	// The demoted admin's session no longer counts as admin; the second
