@@ -17,6 +17,10 @@ services:
       - DATA_DIR=/data
       - CONCURRENT_DOWNLOAD=${CONCURRENT_DOWNLOAD:-2}
       - YTDLP_INFO_TIMEOUT=${YTDLP_INFO_TIMEOUT:-120}
+      - DOWNLOAD_MAX_RETRIES=${DOWNLOAD_MAX_RETRIES:-2}
+      - YTDLP_MANAGED=${YTDLP_MANAGED:-true}
+      - SYNC_CONFLICT_POLICY=${SYNC_CONFLICT_POLICY:-ask}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
       - PORT=8080
       # --- auth (see docs/DEPLOYMENT.md for the full table) ---
       - AUTH_ENABLED=${AUTH_ENABLED:-true}

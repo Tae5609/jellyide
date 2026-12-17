@@ -57,6 +57,7 @@ func ytdlpUpdate(m *ytdlp.Manager) http.HandlerFunc {
 			Force bool `json:"force"`
 		}
 		// The body is optional; an empty body means no force.
+		r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		job, err := m.StartManualUpdate(r.Context(), req.Force)
 		switch {
@@ -107,8 +108,7 @@ func ytdlpPutSettings(m *ytdlp.Manager) http.HandlerFunc {
 			IntervalHours *int    `json:"interval_hours"`
 			Channel       *string `json:"channel"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		cur, err := m.GetSettings()

@@ -2,7 +2,6 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -72,8 +71,7 @@ func resolveConflicts(sync *syncconf.Service) http.HandlerFunc {
 		var req struct {
 			Resolutions []syncconf.Resolution `json:"resolutions"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		jobID, err := sync.Resolve(req.Resolutions, actorFromRequest(r))
@@ -94,8 +92,7 @@ func resolveAllConflicts(sync *syncconf.Service) http.HandlerFunc {
 			AlbumID string `json:"album_id"`
 			Choice  string `json:"choice"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		jobID, err := sync.ResolveAll(req.AlbumID, req.Choice, actorFromRequest(r))
@@ -140,8 +137,7 @@ func relinkMissing(sync *syncconf.Service) http.HandlerFunc {
 		var req struct {
 			Path string `json:"path"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		track, err := sync.Relink(vars["track_id"], req.Path)
@@ -218,8 +214,7 @@ func putSyncPolicy(sync *syncconf.Service) http.HandlerFunc {
 		var req struct {
 			Policy string `json:"policy"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		if err := sync.SetPolicy(req.Policy); err != nil {
@@ -238,8 +233,7 @@ func checkRenameCollisions(meta *metadata.Service) http.HandlerFunc {
 		var req struct {
 			Edits []metadata.TrackEdit `json:"edits"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			sendJSONError(w, "invalid json", http.StatusBadRequest)
+		if err := decodeJSONBody(w, r, &req); err != nil {
 			return
 		}
 		res, err := meta.CheckRenameCollisions(req.Edits)

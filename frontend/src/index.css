@@ -322,6 +322,11 @@ textarea:focus {
   flex: 1;
 }
 
+/* The hint sits snug under the URL form, with room before the next panel. */
+.url-form + .page-subtitle {
+  margin: -12px 0 24px;
+}
+
 .bulk-bar {
   margin-bottom: 24px;
   display: flex;
