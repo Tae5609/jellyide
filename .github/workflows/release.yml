@@ -45,7 +45,7 @@ jobs:
             ghcr.io/tae5609/jellyide:${{ github.ref_name }}
             ghcr.io/tae5609/jellyide:latest
 
-  # Update bundles for the in-app updater (Settings → JellyIDE): one
+  # Update bundles for the in-app updater (Administration → JellyIDE): one
   # tarball per architecture with the server binary, the frontend build
   # and the tag helper, plus checksums.txt. The updater verifies the
   # sha256 and runs "server version" before switching over.
@@ -89,13 +89,25 @@ jobs:
           (cd dist && sha256sum *.tar.gz > checksums.txt)
           ls -l dist
 
+      # The release title and notes are always "JellyIDE <tag>" and the
+      # hand-written docs/releases/<tag>.md, never auto-generated, so a
+      # re-run of this job (or a release created by hand first) ends up
+      # with the same page.
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
+          notes="docs/releases/${TAG}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::missing $notes: write the release notes before tagging"
+            exit 1
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "JellyIDE ${TAG}" --notes-file "$notes"
           else
-            gh release create "$TAG" dist/* --title "$TAG" --generate-notes --verify-tag
+            gh release create "$TAG" dist/* --title "JellyIDE ${TAG}" \
+              --notes-file "$notes" --verify-tag
           fi

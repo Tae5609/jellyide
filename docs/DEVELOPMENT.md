@@ -253,3 +253,9 @@ squash-merge → `STATUS.md` updated.
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
 - [docs/plan/CONVENTIONS.md](plan/CONVENTIONS.md)
 - [docs/plan/STATUS.md](plan/STATUS.md)
+
+## Releasing
+
+1. Write `docs/releases/vX.Y.Z.md` (Highlights, Fixes, Upgrading, Docker images) and merge it to `main`.
+2. Wait for CI on `main` to pass, then tag that commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The Release workflow builds the image and bundles, and publishes the GitHub release titled `JellyIDE vX.Y.Z` with that notes file as its body. It fails if the notes file is missing, so the tag is never published with auto-generated notes.
