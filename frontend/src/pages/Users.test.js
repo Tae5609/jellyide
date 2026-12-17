@@ -18,6 +18,7 @@ const USERS = [
   },
   { id: 2, username: 'pat', provider: 'local', status: 'pending', is_admin: false },
   { id: 3, username: 'dee', provider: 'oidc', status: 'disabled', is_admin: false },
+  { id: 4, username: 'sam', provider: 'local', status: 'active', is_admin: true },
 ];
 
 function setup(extra = {}) {
@@ -52,7 +53,9 @@ describe('Users admin page', () => {
     expect(within(root).getByText('(you)')).toBeInTheDocument();
     // You cannot delete yourself.
     expect(within(root).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(within(root).getByRole('button', { name: 'Remove admin' })).toBeInTheDocument();
+    // ...nor remove your own admin rights or disable yourself.
+    expect(within(root).queryByRole('button', { name: 'Remove admin' })).not.toBeInTheDocument();
+    expect(within(root).queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
 
     const pat = await row('pat');
     expect(within(pat).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
@@ -75,21 +78,21 @@ describe('Users admin page', () => {
   });
 
   test('disable asks for confirmation first', async () => {
-    const fetchMock = setup({ 'PATCH /api/admin/users/1': { ok: true } });
+    const fetchMock = setup({ 'PATCH /api/admin/users/4': { ok: true } });
     const user = userEvent.setup();
-    await user.click(within(await row('root')).getByRole('button', { name: 'Disable' }));
+    await user.click(within(await row('sam')).getByRole('button', { name: 'Disable' }));
     expect(await screen.findByText('Disable user')).toBeInTheDocument();
-    expect(callsTo(fetchMock, 'PATCH', '/api/admin/users/1')).toHaveLength(0);
+    expect(callsTo(fetchMock, 'PATCH', '/api/admin/users/4')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/admin/users/1')).toHaveLength(1));
+    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/admin/users/4')).toHaveLength(1));
   });
 
   test('the last-admin error from the server is shown in an alert', async () => {
     setup({
-      'PATCH /api/admin/users/1': jsonResponse({ error: 'cannot remove the last admin' }, 409),
+      'PATCH /api/admin/users/4': jsonResponse({ error: 'cannot remove the last admin' }, 409),
     });
     const user = userEvent.setup();
-    await user.click(within(await row('root')).getByRole('button', { name: 'Remove admin' }));
+    await user.click(within(await row('sam')).getByRole('button', { name: 'Remove admin' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('cannot remove the last admin')).toBeInTheDocument();
   });

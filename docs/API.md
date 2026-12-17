@@ -368,7 +368,8 @@ non-null `email`/`display_name` of `""` clears the field to `NULL`.
 
 - Response `200` — the updated [user object](#user-object). Setting a status other than
   `active` deletes every session of that user.
-- Errors: `400 invalid status` · `404 user not found` ·
+- Errors: `400 invalid status` · `400 cannot remove your own admin rights` |
+  `cannot disable your own account` · `404 user not found` ·
   `409 cannot demote the last active admin` | `cannot disable the last active admin`.
 
 ### DELETE /api/admin/users/{id}

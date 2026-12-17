@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
 import { Checkbox, Icon } from '../components/ui';
 import { useDialog } from '../components/a11y';
+import AdminTabs from '../components/AdminTabs';
 
 // messageFrom extracts the server's error message from a failed response.
 async function messageFrom(res, fallback) {
@@ -139,7 +140,7 @@ export default function Users() {
           Enable
         </button>
       )}
-      {u.status === 'active' && (
+      {u.status === 'active' && !isSelf(u) && (
         <button
           type="button"
           className="btn-small"
@@ -151,15 +152,17 @@ export default function Users() {
         </button>
       )}
       {u.is_admin ? (
-        <button
-          type="button"
-          className="btn-small"
-          disabled={busyId === u.id}
-          onClick={() => toggleAdmin(u)}
-        >
-          <Icon name="shield" size={14} />
-          Remove admin
-        </button>
+        !isSelf(u) && (
+          <button
+            type="button"
+            className="btn-small"
+            disabled={busyId === u.id}
+            onClick={() => toggleAdmin(u)}
+          >
+            <Icon name="shield" size={14} />
+            Remove admin
+          </button>
+        )
       ) : (
         <button
           type="button"
@@ -198,11 +201,13 @@ export default function Users() {
 
   return (
     <div className="page-container fade-in-up">
+      <div className="page-header">
+        <h1 className="page-title">Administration</h1>
+        <p className="page-subtitle">Manage the platform and its users</p>
+      </div>
+      <AdminTabs />
       <div className="page-header-row">
-        <div>
-          <h1 className="page-title">Users</h1>
-          <p className="page-subtitle">Manage accounts and registration</p>
-        </div>
+        <h2 className="section-title">Users</h2>
         <button type="button" className="btn-primary" onClick={() => setDialog({ type: 'create' })}>
           <Icon name="userPlus" />
           Create user

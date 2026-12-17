@@ -193,7 +193,7 @@ unchanged the row just gets a fresh `synced_at`.
 When the file changed since the last sync, the outcome depends on whether JellyIDE
 itself edited the track in the meantime (`metadata_changes` rows after `synced_at`) and
 on the **sync conflict policy** (settings table, seeded once from
-`SYNC_CONFLICT_POLICY`, default `ask`; change it on the Settings page or through
+`SYNC_CONFLICT_POLICY`, default `ask`; change it on the Administration page or through
 `GET`/`PUT /api/admin/settings/sync`):
 
 | Situation | Outcome |

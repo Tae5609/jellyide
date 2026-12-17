@@ -118,11 +118,11 @@ describe('mobile drawer', () => {
 });
 
 describe('shell', () => {
-  test('shows the user, the sync badge, and the admin Users link', async () => {
+  test('shows the user, the sync badge, and the admin Administration link', async () => {
     openApp('/downloads');
     expect(await screen.findByText('root')).toBeInTheDocument();
     expect(await screen.findByText('3')).toHaveClass('nav-badge');
-    expect(await screen.findByRole('link', { name: /Users/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Administration/ })).toBeInTheDocument();
   });
 
   test('"g" then a key navigates', async () => {
@@ -154,7 +154,8 @@ describe('page smoke renders', () => {
     ['/jobs', () => screen.findByRole('heading', { name: 'Background Jobs' })],
     ['/library/1/2', async () => (await screen.findAllByText('Kind of Blue'))[0]],
     ['/sync', () => screen.findByRole('heading', { name: /conflicts|sync/i })],
-    ['/settings', () => screen.findByRole('heading', { name: 'Settings' })],
+    ['/profile', () => screen.findByRole('heading', { name: 'Profile' })],
+    ['/admin', () => screen.findByRole('heading', { name: 'Administration' })],
     ['/admin/users', () => screen.findByRole('heading', { name: 'Users' })],
   ])('%s', async (path, expectHeading) => {
     const errors = jest.spyOn(console, 'error').mockImplementation(() => {});

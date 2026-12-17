@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../auth/AuthContext';
 import { ModalProvider } from '../components/ModalContext';
-import Settings from './Settings';
+import Profile from './Profile';
 import { mockApi, callsTo, jsonResponse, PROVIDERS_LOCAL } from '../testSetup/mockApi';
 
 function setup(extra = {}) {
@@ -18,7 +18,7 @@ function setup(extra = {}) {
     <MemoryRouter>
       <AuthProvider>
         <ModalProvider>
-          <Settings />
+          <Profile />
         </ModalProvider>
       </AuthProvider>
     </MemoryRouter>,
@@ -34,7 +34,7 @@ async function fill(user, current, next, confirm) {
   await user.click(screen.getByRole('button', { name: 'Change Password' }));
 }
 
-describe('Settings change-password validation', () => {
+describe('Profile change-password validation', () => {
   test.each([
     [
       'short new password',
