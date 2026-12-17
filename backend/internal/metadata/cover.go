@@ -5,8 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	// Register the decoders image.DecodeConfig needs to read cover dimensions.
-	_ "image/jpeg"
+	_ "image/jpeg" // register the decoders image.DecodeConfig needs
 	_ "image/png"
 	"io"
 	"log"
@@ -76,7 +75,7 @@ func validateCoverData(data []byte) (string, error) {
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return "", fmt.Errorf("not a readable JPEG or PNG (detected %s, %d bytes): %v; the file may be corrupted or truncated", mime, len(data), err)
+		return "", fmt.Errorf("not a readable JPEG or PNG (detected %s, %d bytes): %w; the file may be corrupted or truncated", mime, len(data), err)
 	}
 	if cfg.Width > MaxCoverDim || cfg.Height > MaxCoverDim {
 		return "", fmt.Errorf("image is %dx%d, maximum is %dx%d", cfg.Width, cfg.Height, MaxCoverDim, MaxCoverDim)
