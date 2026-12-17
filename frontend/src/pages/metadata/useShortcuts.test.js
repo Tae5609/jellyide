@@ -8,10 +8,6 @@ function makeHandlers() {
     onRedo: jest.fn(),
     onSelectAll: jest.fn(),
     onFillDown: jest.fn(),
-    onArrowLeft: jest.fn(),
-    onArrowRight: jest.fn(),
-    onArrowUp: jest.fn(),
-    onArrowDown: jest.fn(),
     onEnter: jest.fn(),
     onTab: jest.fn(),
     onEscape: jest.fn(),
@@ -45,10 +41,6 @@ const CASES = [
   ['onRedo', { key: 'y', ctrlKey: true }],
   ['onSelectAll', { key: 'a', ctrlKey: true }],
   ['onFillDown', { key: 'd', ctrlKey: true }],
-  ['onArrowLeft', { key: 'ArrowLeft' }],
-  ['onArrowRight', { key: 'ArrowRight' }],
-  ['onArrowUp', { key: 'ArrowUp' }],
-  ['onArrowDown', { key: 'ArrowDown' }],
   ['onEnter', { key: 'Enter' }],
   ['onEscape', { key: 'Escape' }],
   ['onFind', { key: '/' }],
@@ -126,13 +118,11 @@ describe('useShortcuts', () => {
     input.focus();
 
     press({ key: 'l' });
-    press({ key: 'ArrowLeft' });
     press({ key: '?' });
     press({ key: 'Escape' });
     press({ key: 'a', ctrlKey: true });
 
     expect(handlers.onLookup).not.toHaveBeenCalled();
-    expect(handlers.onArrowLeft).not.toHaveBeenCalled();
     expect(handlers.onHelp).not.toHaveBeenCalled();
     expect(handlers.onEscape).not.toHaveBeenCalled();
     expect(handlers.onSelectAll).not.toHaveBeenCalled();

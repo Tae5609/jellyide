@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 // useShortcuts wires the metadata editor keyboard shortcuts onto window.
 //
 // Handlers (all optional): onSave, onUndo, onRedo, onSelectAll, onFillDown,
-// onArrowLeft/Right/Up/Down, onEnter, onTab(shift), onEscape, onFind,
+// onEnter, onTab(shift), onEscape, onFind,
 // onLookup, onHistory, onHelp.
 //
 // Rules:
@@ -14,6 +14,8 @@ import { useEffect, useRef } from 'react';
 //    typing in an input
 //  - every other shortcut is ignored while an input/textarea/select is
 //    focused (typing)
+//  - arrow keys are not shortcuts: inside an editing cell they move the
+//    caret natively; the grid is walked with Tab / Shift+Tab
 //  - Tab is intercepted only while a grid cell is focused (the
 //    `cellFocused` option); otherwise native tab order to the page
 //    controls stays intact (WCAG 2.1.2)
@@ -98,22 +100,6 @@ export default function useShortcuts(handlers, { disabled = false, cellFocused =
       }
 
       switch (key) {
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (h.onArrowLeft) h.onArrowLeft();
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (h.onArrowRight) h.onArrowRight();
-          break;
-        case 'ArrowUp':
-          e.preventDefault();
-          if (h.onArrowUp) h.onArrowUp();
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          if (h.onArrowDown) h.onArrowDown();
-          break;
         case 'Enter':
           // A focused button/link/tab stop activates natively on Enter;
           // skip the shortcut so it does not double-fire (e.g. the grid's

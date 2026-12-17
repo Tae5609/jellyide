@@ -152,9 +152,22 @@ describe('MetadataPage shortcuts', () => {
     // No grid cell editor is open (the side panels have textboxes too).
     expect(document.querySelector('.md-cell-input')).toBeNull();
 
-    // Arrows share the same cell-focus navigation.
+    // Arrows are not shortcuts: the focus stays where Tab put it.
     await user.keyboard('{ArrowRight}');
-    expect(screen.getByTestId('cell-t1-album_artist').closest('td')).toHaveClass('focused');
+    expect(screen.getByTestId('cell-t1-artist').closest('td')).toHaveClass('focused');
+  });
+
+  test('arrow keys move the caret inside an editing cell', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    // Clicking a cell opens its editor.
+    await user.click(await screen.findByTestId('cell-t1-title'));
+    const input = document.querySelector('.md-cell-input');
+    expect(input).not.toBeNull();
+    input.setSelectionRange(3, 3);
+    await user.keyboard('{ArrowLeft}');
+    expect(input.selectionStart).toBe(2);
+    expect(document.querySelector('.md-cell-input')).toBe(input);
   });
 
   test('Tab is released once the pointer leaves the grid card', async () => {
@@ -241,7 +254,7 @@ describe('MetadataPage shortcuts', () => {
 
     // Keyboard navigation must not land on any cell: the stale focus
     // pointed at the hidden column.
-    await user.keyboard('{ArrowRight}');
+    await user.keyboard('{Tab}');
     expect(container.querySelector('td.focused')).toBeNull();
     await user.keyboard('{Enter}');
     expect(document.querySelector('.md-cell-input')).toBeNull();

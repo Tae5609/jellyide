@@ -76,8 +76,8 @@ const SHORTCUTS = [
   ['Ctrl/⌘+S', 'Review & apply pending changes'],
   ['Ctrl/⌘+Z', 'Undo pending edit'],
   ['Ctrl/⌘+Shift+Z or Ctrl/⌘+Y', 'Redo pending edit'],
-  ['Arrow keys', 'Move the cell focus'],
   ['Enter', 'Edit the focused cell'],
+  ['← / →', 'Move the caret while editing a cell'],
   ['Tab / Shift+Tab', 'Next / previous cell'],
   ['Esc', 'Cancel edit or close the top overlay'],
   ['Ctrl/⌘+A', 'Select all rows (grid focused)'],
@@ -86,7 +86,7 @@ const SHORTCUTS = [
   ['L', 'Open MusicBrainz lookup'],
   ['H', 'Open change history'],
   ['?', 'Show this help'],
-  ['g then d / l / j / s', 'Go to downloads / library / jobs / settings'],
+  ['g then d / l / j / p / a', 'Go to downloads / library / jobs / profile / admin'],
 ];
 
 export default function MetadataPage() {
@@ -316,16 +316,6 @@ export default function MetadataPage() {
   // Focus is stored as column keys, but `cols` holds field objects —
   // navigate by key.
   const colKeys = cols.map((f) => f.key);
-
-  const moveFocus = (dr, dc) => {
-    setFocus((prev) => {
-      if (!prev || state.tracks.length === 0) return prev;
-      const row = Math.max(0, Math.min(state.tracks.length - 1, prev.row + dr));
-      let ci = colKeys.indexOf(prev.col) + dc;
-      ci = Math.max(0, Math.min(colKeys.length - 1, ci));
-      return { row, col: colKeys[ci] };
-    });
-  };
 
   const moveFocusWrap = (dir) => {
     setFocus((prev) => {
@@ -559,10 +549,6 @@ export default function MetadataPage() {
         if (gridFocused) dispatch({ type: 'SELECT_ALL' });
       },
       onFillDown: doFillDown,
-      onArrowLeft: () => moveFocus(0, -1),
-      onArrowRight: () => moveFocus(0, 1),
-      onArrowUp: () => moveFocus(-1, 0),
-      onArrowDown: () => moveFocus(1, 0),
       onEnter: () => {
         if (focus && !editing) setEditing(true);
       },
