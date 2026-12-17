@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
+import IconInput from '../components/IconInput';
 import Logo from '../components/Logo';
 import { Icon } from '../components/ui';
 
@@ -132,7 +133,8 @@ export default function Register() {
               <label className="settings-label" htmlFor="register-username">
                 Username
               </label>
-              <input
+              <IconInput
+                icon="user"
                 id="register-username"
                 className="settings-input login-input"
                 type="text"
@@ -147,7 +149,8 @@ export default function Register() {
               <label className="settings-label" htmlFor="register-password">
                 Password
               </label>
-              <input
+              <IconInput
+                icon="lock"
                 id="register-password"
                 className="settings-input login-input"
                 type="password"
@@ -163,7 +166,8 @@ export default function Register() {
                 Email{' '}
                 <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Optional)</span>
               </label>
-              <input
+              <IconInput
+                icon="mail"
                 id="register-email"
                 className="settings-input login-input"
                 type="email"

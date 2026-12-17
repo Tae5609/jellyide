@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { safeRedirectFrom } from '../auth/redirect';
+import IconInput from '../components/IconInput';
 import Logo from '../components/Logo';
 import { Icon } from '../components/ui';
 
@@ -82,7 +83,8 @@ export default function Login() {
               <label className="settings-label" htmlFor="login-username">
                 Username
               </label>
-              <input
+              <IconInput
+                icon="user"
                 id="login-username"
                 className="settings-input login-input"
                 type="text"
@@ -97,7 +99,8 @@ export default function Login() {
               <label className="settings-label" htmlFor="login-password">
                 Password
               </label>
-              <input
+              <IconInput
+                icon="lock"
                 id="login-password"
                 className="settings-input login-input"
                 type="password"

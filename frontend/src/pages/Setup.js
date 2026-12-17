@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
+import IconInput from '../components/IconInput';
 import Logo from '../components/Logo';
 import { Icon } from '../components/ui';
 
@@ -78,7 +79,8 @@ export default function Setup() {
             <label className="settings-label" htmlFor="setup-token">
               Setup token
             </label>
-            <input
+            <IconInput
+              icon="key"
               id="setup-token"
               className="settings-input login-input"
               type="text"
@@ -93,7 +95,8 @@ export default function Setup() {
             <label className="settings-label" htmlFor="setup-username">
               Username
             </label>
-            <input
+            <IconInput
+              icon="user"
               id="setup-username"
               className="settings-input login-input"
               type="text"
@@ -108,7 +111,8 @@ export default function Setup() {
             <label className="settings-label" htmlFor="setup-password">
               Password
             </label>
-            <input
+            <IconInput
+              icon="lock"
               id="setup-password"
               className="settings-input login-input"
               type="password"
@@ -123,7 +127,8 @@ export default function Setup() {
             <label className="settings-label" htmlFor="setup-confirm">
               Confirm password
             </label>
-            <input
+            <IconInput
+              icon="lock"
               id="setup-confirm"
               className="settings-input login-input"
               type="password"
