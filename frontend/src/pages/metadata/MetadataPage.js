@@ -219,14 +219,17 @@ export default function MetadataPage() {
 
   // ---- album actions -------------------------------------------------------
 
+  const albumTitleChanged =
+    newAlbumTitle.trim() !== '' && newAlbumTitle.trim() !== (album?.title || '');
+
   const handleRenameAlbum = async () => {
     try {
       const res = await apiFetch(`/library/albums/${albumId}/rename`, {
         method: 'POST',
-        body: JSON.stringify({ title: newAlbumTitle }),
+        body: JSON.stringify({ title: newAlbumTitle.trim() }),
       });
       if (!res.ok) throw new Error(await errorFromResponse(res));
-      setAlbum({ ...album, title: newAlbumTitle });
+      setAlbum({ ...album, title: newAlbumTitle.trim() });
       setIsEditingAlbum(false);
     } catch (e) {
       showAlert('Error', e.message);
@@ -630,18 +633,33 @@ export default function MetadataPage() {
             <div className="album-edit-row">
               <input
                 className="album-title-input"
+                aria-label="Album title"
                 autoFocus
                 value={newAlbumTitle}
                 onChange={(e) => setNewAlbumTitle(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleRenameAlbum()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && albumTitleChanged) handleRenameAlbum();
+                  if (e.key === 'Escape') setIsEditingAlbum(false);
+                }}
               />
-              <button className="btn-primary btn-sm" onClick={handleRenameAlbum}>
-                <Icon name="check" size={14} />
-                Save
+              <button
+                type="button"
+                className="btn-primary album-edit-btn"
+                onClick={handleRenameAlbum}
+                disabled={!albumTitleChanged}
+                aria-label="Save album title"
+                title="Save"
+              >
+                <Icon name="check" size={16} />
               </button>
-              <button className="btn-secondary btn-sm" onClick={() => setIsEditingAlbum(false)}>
-                <Icon name="x" size={14} />
-                Cancel
+              <button
+                type="button"
+                className="btn-secondary album-edit-btn"
+                onClick={() => setIsEditingAlbum(false)}
+                aria-label="Cancel rename"
+                title="Cancel"
+              >
+                <Icon name="x" size={16} />
               </button>
             </div>
           ) : (
@@ -649,7 +667,10 @@ export default function MetadataPage() {
               <button
                 type="button"
                 className="album-title-edit"
-                onClick={() => setIsEditingAlbum(true)}
+                onClick={() => {
+                  setNewAlbumTitle(album?.title || '');
+                  setIsEditingAlbum(true);
+                }}
                 title="Rename album"
               >
                 {album?.title}
