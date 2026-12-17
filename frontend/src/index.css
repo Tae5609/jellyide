@@ -1014,7 +1014,7 @@ textarea:focus {
   background-color: var(--bg-main);
   background-image:
     radial-gradient(60% 50% at 15% 10%, rgba(129, 140, 248, 0.38), transparent 70%),
-    radial-gradient(50% 45% at 90% 20%, rgba(168, 85, 247, 0.30), transparent 70%),
+    radial-gradient(50% 45% at 90% 20%, rgba(168, 85, 247, 0.3), transparent 70%),
     radial-gradient(60% 50% at 70% 100%, rgba(56, 189, 248, 0.24), transparent 70%);
   background-attachment: fixed;
 }
