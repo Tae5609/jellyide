@@ -133,7 +133,10 @@ func (s *Service) GetAlbumsByArtist(artistID string) ([]Album, error) {
 // GetTracksByAlbum returns the tracks of one album ordered by title.
 func (s *Service) GetTracksByAlbum(albumID string) ([]Track, error) {
 	tracks := []Track{}
-	err := s.db.Select(&tracks, "SELECT * FROM tracks WHERE album_id = ? ORDER BY title ASC", albumID)
+	err := s.db.Select(&tracks, `SELECT * FROM tracks WHERE album_id = ?
+		ORDER BY COALESCE(disc_number, 0) ASC,
+		         CASE WHEN COALESCE(track_number, 0) = 0 THEN 1 ELSE 0 END ASC,
+		         track_number ASC, title ASC`, albumID)
 	if err != nil {
 		log.Printf("Library: GetTracksByAlbum error: %v", err)
 	}
