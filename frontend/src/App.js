@@ -22,6 +22,7 @@ import Register from './pages/Register';
 import Users from './pages/Users';
 import UsersNavLink from './components/UsersNavLink';
 import Logo from './components/Logo';
+import ThemeToggle from './components/ThemeToggle';
 import { Icon } from './components/ui';
 import { useDocumentTitle } from './components/a11y';
 import Setup from './pages/Setup';
@@ -258,8 +259,8 @@ function Shell() {
 
         <div className="sidebar-footer">
           <hr className="sidebar-divider" />
-          {showUser && (
-            <div className="sidebar-user">
+          <div className="sidebar-user">
+            {showUser && (
               <NavLink
                 to="/profile"
                 title="Profile"
@@ -272,6 +273,9 @@ function Shell() {
                 <span className="sidebar-user-name">{user.display_name || user.username}</span>
                 <span className="sr-only">(profile)</span>
               </NavLink>
+            )}
+            <ThemeToggle className="sidebar-logout" />
+            {showUser && (
               <button
                 type="button"
                 className="sidebar-logout"
@@ -281,8 +285,8 @@ function Shell() {
               >
                 <Icon name="logout" size={18} />
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </aside>
 
