@@ -87,12 +87,6 @@
   color-scheme: light;
 }
 
-/* The logo PNG has white brackets. On light themes flip lightness but
-   keep hue, so the brackets go dark and the purple stays purple. */
-[data-theme='light'] .app-logo {
-  filter: invert(1) hue-rotate(180deg);
-}
-
 * {
   box-sizing: border-box;
 }
@@ -267,6 +261,15 @@ textarea:focus {
 .sidebar-logo .app-logo {
   width: 24px;
   height: 24px;
+}
+
+/* Logo variant per theme: white brackets on dark, dark ones on light. */
+.app-logo-light,
+[data-theme='light'] .app-logo-dark {
+  display: none;
+}
+[data-theme='light'] .app-logo-light {
+  display: block;
 }
 
 .sidebar-nav {
