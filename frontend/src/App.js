@@ -22,6 +22,7 @@ import Register from './pages/Register';
 import Users from './pages/Users';
 import UsersNavLink from './components/UsersNavLink';
 import Logo from './components/Logo';
+import ThemeToggle from './components/ThemeToggle';
 import { Icon } from './components/ui';
 import { useDocumentTitle } from './components/a11y';
 import Setup from './pages/Setup';
@@ -219,6 +220,7 @@ function Shell() {
         <div className="sidebar-logo">
           <Logo />
           <span className="logo-text">JellyIDE</span>
+          <ThemeToggle className="sidebar-logout sidebar-theme" />
         </div>
         <nav className="sidebar-nav">
           <NavLink
@@ -262,7 +264,7 @@ function Shell() {
             <div className="sidebar-user">
               <NavLink
                 to="/profile"
-                title="Profile"
+                title={`Profile: ${user.display_name || user.username}`}
                 onClick={() => setDrawerOpen(false)}
                 className={({ isActive }) => `sidebar-user-link ${isActive ? 'active' : ''}`}
               >

@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-:root {
+/* Themes. Each [data-theme] block sets the same variables; add a theme by
+   adding a block here and an entry in src/theme.js. Dark is the default. */
+:root,
+[data-theme='dark'] {
   --bg-main: #09090b;
   --bg-sidebar: #121214;
   --bg-card: #18181b;
@@ -20,6 +23,19 @@
   --success: #10b981;
   --danger: #f87171;
   --warning: #f59e0b;
+  /* Brightest text: logos and headings. */
+  --text-strong: #fff;
+  --danger-text: #fca5a5;
+  --warning-text: #facc15;
+  --placeholder: #8b8b94;
+  --track: #52525b;
+  --control-hover: #a1a1aa;
+  --avatar-bg: #7c3aed;
+  /* Faint washes for hover rows and soft buttons. */
+  --wash-1: rgba(255, 255, 255, 0.02);
+  --wash-2: rgba(255, 255, 255, 0.05);
+  --wash-3: rgba(255, 255, 255, 0.1);
+  --login-card-bg: rgba(24, 24, 27, 0.82);
 
   --font-family:
     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -34,16 +50,49 @@
 
   --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg-main: #fafafa;
+  --bg-sidebar: #f4f4f5;
+  --bg-card: #ffffff;
+  --bg-hover: #ececef;
+  --bg-active: #e4e4e7;
+  --border: #e4e4e7;
+  --border-light: #d4d4d8;
+  --text-main: #18181b;
+  --text-muted: #52525b;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --on-accent: #ffffff;
+  --border-control: #71717a;
+  --success: #047857;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --text-strong: #09090b;
+  --danger-text: #b91c1c;
+  --warning-text: #a16207;
+  --placeholder: #71717a;
+  --track: #d4d4d8;
+  --control-hover: #52525b;
+  --avatar-bg: #7c3aed;
+  --wash-1: rgba(0, 0, 0, 0.025);
+  --wash-2: rgba(0, 0, 0, 0.05);
+  --wash-3: rgba(0, 0, 0, 0.12);
+  --login-card-bg: rgba(255, 255, 255, 0.9);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-glow: 0 8px 30px rgba(79, 70, 229, 0.12);
+  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* Dark scrollbars everywhere. Without this the browser draws its default
-   light track under scrollable areas such as the metadata grid. */
+/* Themed scrollbars everywhere (color-scheme is set per theme above). */
 :root {
-  color-scheme: dark;
   scrollbar-color: var(--border-light) transparent;
 }
 
@@ -190,7 +239,7 @@ textarea:focus {
   font-weight: 700;
   margin-bottom: 36px;
   padding: 0 12px;
-  color: #fff;
+  color: var(--text-strong);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -212,6 +261,15 @@ textarea:focus {
 .sidebar-logo .app-logo {
   width: 24px;
   height: 24px;
+}
+
+/* Logo variant per theme: white brackets on dark, dark ones on light. */
+.app-logo-light,
+[data-theme='light'] .app-logo-dark {
+  display: none;
+}
+[data-theme='light'] .app-logo-light {
+  display: block;
 }
 
 .sidebar-nav {
@@ -267,7 +325,8 @@ textarea:focus {
 
 .sidebar-divider {
   margin: 16px 0;
-  border-color: var(--border);
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 .main-content {
@@ -981,7 +1040,7 @@ textarea:focus {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 4px;
-  color: #fff;
+  color: var(--text-strong);
 }
 
 .suggestion-count {
@@ -994,7 +1053,7 @@ textarea:focus {
   width: 100%;
   font-size: 11px;
   padding: 6px;
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--wash-2);
 }
 
 .suggestion-empty {
@@ -1080,7 +1139,7 @@ textarea:focus {
 .login-card {
   width: 100%;
   max-width: 400px;
-  background-color: rgba(24, 24, 27, 0.82);
+  background-color: var(--login-card-bg);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-lg);
   padding: 32px 24px;
@@ -1098,7 +1157,7 @@ textarea:focus {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--text-strong);
   margin-bottom: 24px;
 }
 
@@ -1472,10 +1531,15 @@ textarea:focus {
 .sidebar-user-name {
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.3;
   color: inherit;
-  white-space: nowrap;
+  /* Wrap long names onto a second line; only very long ones get cut. */
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .sidebar-logout {
@@ -1488,6 +1552,10 @@ textarea:focus {
   background: none;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+.sidebar-theme {
+  margin-left: auto;
 }
 
 .sidebar-logout:hover {
@@ -1523,7 +1591,7 @@ tr:last-child td {
 }
 
 tr:hover td {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--wash-1);
 }
 
 /* Cards */
@@ -1561,7 +1629,7 @@ tr:hover td {
   align-items: center;
   justify-content: center;
   font-size: 48px;
-  color: rgba(255, 255, 255, 0.1);
+  color: var(--wash-3);
   box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
 }
 
@@ -1734,6 +1802,14 @@ tr:hover td {
     display: none;
   }
 
+  .sidebar-logo {
+    flex-direction: column;
+  }
+
+  .sidebar-logo .sidebar-theme {
+    margin-left: 0;
+  }
+
   .nav-item {
     justify-content: center;
     padding: 13px 0;
@@ -1798,7 +1874,7 @@ tr:hover td {
     font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.03em;
-    color: #fff;
+    color: var(--text-strong);
   }
 
   .topbar-title {
@@ -2909,7 +2985,7 @@ tr:hover td {
 .btn-danger {
   background-color: transparent;
   border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+  color: var(--danger-text);
   padding: 10px 20px;
   border-radius: var(--radius-sm);
   font-weight: 500;
@@ -2959,7 +3035,7 @@ tr:hover td {
   padding: 0 8px 0 10px;
 }
 .ui-select:hover:not(:disabled) {
-  border-color: #a1a1aa;
+  border-color: var(--control-hover);
 }
 .ui-select.open,
 .ui-select:focus-visible {
@@ -3148,7 +3224,7 @@ tr:hover td {
 }
 .ui-radio:hover:not(:disabled) {
   border-color: var(--border-light);
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--wash-1);
 }
 .ui-radio.on {
   border-color: var(--accent);
@@ -3364,7 +3440,7 @@ tr:hover td {
   margin-top: 2px;
 }
 .settings-msg.warning {
-  color: #facc15;
+  color: var(--warning-text);
   font-size: 13px;
 }
 .settings-subheading {
@@ -3641,7 +3717,7 @@ tr:hover td {
   box-shadow: none;
 }
 .ui-slider-track {
-  background-color: #52525b;
+  background-color: var(--track);
 }
 .ui-checkbox.on .ui-checkbox-box,
 .ui-radio.on .ui-radio-dot {
@@ -3651,11 +3727,11 @@ tr:hover td {
   color: var(--on-accent);
 }
 .sidebar-avatar {
-  background: #7c3aed;
+  background: var(--avatar-bg);
 }
 input::placeholder,
 textarea::placeholder {
-  color: #8b8b94;
+  color: var(--placeholder);
   opacity: 1;
 }
 
