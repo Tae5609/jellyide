@@ -92,6 +92,7 @@ Download from YouTube, tag like a pro, and keep a perfectly organized collection
 
 ### 📱 Everywhere
 - Responsive down to **360 px**: drawer menu, card layouts, bottom sheets
+- **Light and dark themes**: follows your system, one click on the sun/moon to switch
 - One Docker image with everything bundled (ffmpeg, yt-dlp, mutagen)
 - One SQLite file next to your music, so it survives a rebuild
 - Jobs dashboard for downloads, scans, tag writes and updates
@@ -241,7 +242,7 @@ More detail, including the data model, request lifecycle and design decisions, i
 | Layer | Built with |
 |---|---|
 | **Backend** | Go 1.25 · gorilla/mux · sqlx + pure-Go SQLite · bcrypt · go-oidc · crewjam/saml |
-| **Frontend** | React 18 · react-router 7 · hand-crafted dark CSS (no UI framework) |
+| **Frontend** | React 18 · react-router 7 · hand-crafted CSS with light and dark themes (no UI framework) |
 | **Media** | yt-dlp · ffmpeg / ffprobe · Python 3 + mutagen |
 | **Quality** | golangci-lint · `go test -race` · ruff · ESLint · Prettier · Jest + Testing Library (74% coverage) · end-to-end auth smoke test |
 | **Delivery** | a single Alpine Docker image on GHCR · Docker Compose · GitHub Actions |
