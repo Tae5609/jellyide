@@ -220,6 +220,7 @@ function Shell() {
         <div className="sidebar-logo">
           <Logo />
           <span className="logo-text">JellyIDE</span>
+          <ThemeToggle className="sidebar-logout sidebar-theme" />
         </div>
         <nav className="sidebar-nav">
           <NavLink
@@ -259,11 +260,11 @@ function Shell() {
 
         <div className="sidebar-footer">
           <hr className="sidebar-divider" />
-          <div className="sidebar-user">
-            {showUser && (
+          {showUser && (
+            <div className="sidebar-user">
               <NavLink
                 to="/profile"
-                title="Profile"
+                title={`Profile: ${user.display_name || user.username}`}
                 onClick={() => setDrawerOpen(false)}
                 className={({ isActive }) => `sidebar-user-link ${isActive ? 'active' : ''}`}
               >
@@ -273,9 +274,6 @@ function Shell() {
                 <span className="sidebar-user-name">{user.display_name || user.username}</span>
                 <span className="sr-only">(profile)</span>
               </NavLink>
-            )}
-            <ThemeToggle className="sidebar-logout" />
-            {showUser && (
               <button
                 type="button"
                 className="sidebar-logout"
@@ -285,8 +283,8 @@ function Shell() {
               >
                 <Icon name="logout" size={18} />
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </aside>
 
